@@ -5,7 +5,7 @@ import math
 
 import pygame
 
-from config import SW, SH, MW, MH, TILE, ZOOM, WIN_ROUNDS, WEAPONS, SLOTS, NADES, NADE_NAMES, TEAM_NAMES
+from config import SW, SH, MW, MH, TILE, ZOOM, WIN_ROUNDS, WEAPONS, SLOTS, NADES, NADE_NAMES, TEAM_NAMES, STEP_COLOR
 from utils import team_col, text_surface
 
 
@@ -29,6 +29,9 @@ class HudMixin:
             pygame.draw.circle(s, (200, 200, 200), (12 + sm.x * k, 12 + sm.y * k), sm.r * k)
         for f in w.fires:
             pygame.draw.circle(s, (255, 120, 30), (12 + f.x * k, 12 + f.y * k), f.RAD * k)
+        for x, y, kk in self.step_hints(w, fx, me):  # 聽到的腳步：空心圈由小放大、淡出
+            c = tuple(int(v * (0.3 + 0.7 * kk)) for v in STEP_COLOR)
+            pygame.draw.circle(s, c, (12 + x * k, 12 + y * k), 3 + (1 - kk) * 7, 1)
         blind = p is not None and p.alive and p.flash > 0.5
         for u in w.units:
             if u.alive and self.can_see(w, vs, u, team) and not (blind and u.team != team):

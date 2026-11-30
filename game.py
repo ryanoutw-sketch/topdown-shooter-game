@@ -8,7 +8,7 @@ import random
 
 from bots import BotMixin
 from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, BOT_NAMES, PRIMARIES, NADES, SLOTS,
-                    WEAPONS, R, TILE, FLASH_FUSE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME)
+                    WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME)
 from grid import MapGrid, Smoke, Fire
 from map_data import MAPS
 from units import Unit, Nade
@@ -368,6 +368,7 @@ class Game(BotMixin, MapGrid):
         dx = inp.get("d", 0) - inp.get("a", 0)
         dy = inp.get("s", 0) - inp.get("w", 0)
         walking = inp.get("sh", 0)
+        p.walk = bool(walking)
         speed = (p.weapon or WEAPONS["pistol"])["speed"] * (0.5 if walking else 1)
         target = 0.0
         if dx or dy:
@@ -453,8 +454,20 @@ class Game(BotMixin, MapGrid):
                 else:
                     self.update_human(u, inputs.get(u.uid), dt)
         self.separate()
+        self.footsteps()
         self.update_nades(dt)
         self.check_end()
+
+    def footsteps(self):
+        """跑步每走 STEP_DIST 就踩一步（送 fs 事件給玩家端畫提示）；按住 Shift 靜步走不會。"""
+        for u in self.units:
+            d = math.hypot(u.x - u.lx, u.y - u.ly)
+            if u.alive and not u.walk and d < 60:  # d 太大是回合開始傳送，不算
+                u.step += d
+                if u.step >= STEP_DIST:
+                    u.step -= STEP_DIST
+                    self.ev("fs", round(u.x), round(u.y), u.uid, u.team)
+            u.lx, u.ly = u.x, u.y
 
     def snapshot(self, connected):
         nxt = self.round if self.state in ("live", "end") else self.round + 1

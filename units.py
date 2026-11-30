@@ -9,6 +9,7 @@ from config import WEAPONS, REGEN_DELAY
 class Unit:
     def __init__(self, uid, x, y, team, primary, bot, name):
         self.uid, self.x, self.y, self.team, self.bot, self.name = uid, x, y, team, bot, name
+        self.lx, self.ly, self.step, self.walk = x, y, 0.0, False  # 腳步：上一幀位置、累積距離、是否靜步
         self.hp = 100.0
         self.alive = True
         self.angle = math.pi / 2 if team == "CT" else -math.pi / 2

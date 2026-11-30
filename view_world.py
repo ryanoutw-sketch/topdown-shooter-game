@@ -5,7 +5,7 @@ import math
 
 import pygame
 
-from config import SW, SH, ZOOM, R, NADES, FOG_EDGE, DARK_ALPHA, FLASH_MAX, FLASH_WHITE, FLASH_GHOST
+from config import SW, SH, ZOOM, R, NADES, FOG_EDGE, DARK_ALPHA, FLASH_MAX, FLASH_WHITE, FLASH_GHOST, STEP_HEAR, STEP_COLOR
 from utils import team_col, view_r
 
 
@@ -103,6 +103,30 @@ class WorldDrawMixin:
         self.s.blit(dk, (0, 0), special_flags=pygame.BLEND_ALPHA_SDL2)
 
     # ---------------- 世界（直接以 ZOOM 縮放後的座標畫在螢幕上）
+    def draw_steps(self, w, fx, me):
+        """腳步提示：在自己角色周圍畫一小段弧，指向聽到腳步的方向；越近越粗越亮，慢慢淡掉。"""
+        hints = self.step_hints(w, fx, me)
+        if not hints:
+            return
+        p = w.unit(me)
+        rad, size = 66, 170
+        if not hasattr(self, "step_surf"):
+            self.step_surf = pygame.Surface((size, size), pygame.SRCALPHA)
+        surf = self.step_surf
+        surf.fill((0, 0, 0, 0))
+        box = pygame.Rect(size // 2 - rad, size // 2 - rad, rad * 2, rad * 2)
+        for x, y, k in hints:
+            near = 1 - min(1.0, math.hypot(x - p.x, y - p.y) / STEP_HEAR)  # 1 = 很近
+            a = -math.atan2(y - p.y, x - p.x)  # pygame 的弧角度是逆時針、y 朝上
+            half = 0.2 + 0.18 * near
+            alpha = k * (0.45 + 0.55 * near)
+            wd = 3 + int(5 * near)
+            pygame.draw.arc(surf, (20, 14, 6, int(150 * alpha)), box.inflate(4, 4), a - half - 0.04, a + half + 0.04, wd + 4)  # 深色描邊
+            pygame.draw.arc(surf, (*STEP_COLOR, int(255 * alpha)), box, a - half, a + half, wd)
+        cx, cy = self.cam
+        self.s.blit(surf, ((p.x - cx) * ZOOM - size // 2, (p.y - cy) * ZOOM - size // 2),
+                    special_flags=pygame.BLEND_ALPHA_SDL2)
+
     def draw_flash(self, w, fx, me):
         """被閃光彈閃到：整個畫面直接全白，最後一段時間才淡出（閃得越久，全白越久）。"""
         p = w.unit(me)

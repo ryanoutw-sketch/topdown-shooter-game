@@ -13,7 +13,7 @@ WIN_ROUNDS = 5
 R = 13  # 角色半徑
 
 # 遊戲版本：兩台電腦版本不同時，大廳會警告（改了連線內容或新增地圖時請更新）
-GAME_VERSION = "2026.11-flash"
+GAME_VERSION = "2026.11-steps"
 
 # ---------------- 動畫
 INTRO_TIME = 3.4      # 開啟遊戲的標題動畫（任意鍵可跳過）
@@ -42,6 +42,14 @@ PRIMARIES = ["smg", "m4", "ak", "shotgun", "awp"]
 NADES = ("he", "smoke", "molotov", "flash")
 NADE_NAMES = {"he": "HE Grenade", "smoke": "Smoke Grenade", "molotov": "Molotov", "flash": "Flashbang"}
 SLOTS = ["primary", "pistol", "he", "smoke", "molotov", "flash"]
+
+# 腳步提示（畫面上的方向弧 + 小地圖聲納圈，不是聲音）
+FOOTSTEP_HINT = True
+STEP_DIST = 80        # 跑步每走幾 px 算踩一步（按住 Shift 靜步走不會產生腳步）
+STEP_HEAR = 900       # 多遠以內的敵人腳步會提示
+STEP_JITTER = 25      # 提示位置的隨機偏移（只告訴你大概方向，不是透視）
+STEP_LIFE = 1.0       # 每個提示顯示幾秒
+STEP_COLOR = (239, 159, 39)
 
 # 閃光彈：引爆時間、影響半徑、最長致盲秒數（全白 FLASH_WHITE 秒後才開始淡出）
 FLASH_FUSE = 1.5

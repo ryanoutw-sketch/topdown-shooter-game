@@ -4,13 +4,15 @@
 import math
 import random
 
+from config import STEP_JITTER, STEP_LIFE
+
 
 class FX:
     """本機特效與音效，由事件驅動。"""
 
     def __init__(self, sounds):
         self.sounds = sounds
-        self.parts, self.tracers = [], []
+        self.parts, self.tracers, self.steps = [], [], []  # steps：敵人腳步提示
         self.shake = self.hurt = self.hitmark = 0.0
         self.flash_peak = 0.0  # 這次被閃的最長秒數（決定全白多久）
         self.snap = None  # 被閃那一刻的畫面（殘影）
@@ -35,6 +37,9 @@ class FX:
             if k == "shot":
                 self.parts.append([e[1], e[2], 0, 0, 0.05, 0.05, (255, 230, 140), 9])
                 self.play(e[3], e[1], e[2], listener)
+            elif k == "fs":  # 腳步：[x, y, uid, team, 剩餘秒數]，位置加隨機偏移
+                j = STEP_JITTER
+                self.steps.append([e[1] + random.uniform(-j, j), e[2] + random.uniform(-j, j), e[3], e[4], STEP_LIFE])
             elif k == "tr":
                 self.tracers.append([e[1], e[2], e[3], e[4], 0.07])
             elif k == "blood":
@@ -90,6 +95,9 @@ class FX:
             p[3] *= 0.9
             p[4] -= dt
         self.parts = [p for p in self.parts if p[4] > 0][-1500:]
+        for st in self.steps:
+            st[4] -= dt
+        self.steps = [st for st in self.steps if st[4] > 0][-200:]
         for t in self.tracers:
             t[4] -= dt
         self.tracers = [t for t in self.tracers if t[4] > 0]
@@ -98,6 +106,6 @@ class FX:
         self.hitmark = max(0.0, self.hitmark - dt)
 
     def reset(self):
-        self.parts, self.tracers = [], []
+        self.parts, self.tracers, self.steps = [], [], []  # steps：敵人腳步提示
         self.flash_peak, self.snap = 0.0, None
         self.shake = self.hurt = self.hitmark = 0.0

@@ -172,6 +172,7 @@ class Screen:
             v.pan_k = an.pan_k(S)
             focus = v.camera(w, self.me, mouse, self.fx)
             v.draw_world(w, self.fx, self.me, mouse)
+            v.draw_steps(w, self.fx, self.me)
             v.draw_hud(w, self.fx, self.me, mouse, focus)
             v.draw_flash(w, self.fx, self.me)  # 被閃：整個畫面（含 HUD）蓋白
             if st == "live":

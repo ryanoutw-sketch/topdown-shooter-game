@@ -29,9 +29,12 @@ class HudMixin:
             pygame.draw.circle(s, (200, 200, 200), (12 + sm.x * k, 12 + sm.y * k), sm.r * k)
         for f in w.fires:
             pygame.draw.circle(s, (255, 120, 30), (12 + f.x * k, 12 + f.y * k), f.RAD * k)
-        for x, y, kk in self.step_hints(w, fx, me):  # 聽到的腳步：空心圈由小放大、淡出
-            c = tuple(int(v * (0.3 + 0.7 * kk)) for v in STEP_COLOR)
-            pygame.draw.circle(s, c, (12 + x * k, 12 + y * k), 3 + (1 - kk) * 7, 1)
+        for x, y, kk, since in self.step_hints(w, fx, me):  # 聽到的腳步：空心圈持續亮著，每踩一步往外擴散一圈
+            pos = (12 + x * k, 12 + y * k)
+            pygame.draw.circle(s, tuple(int(v * kk) for v in STEP_COLOR), pos, 4, 2)
+            if since < 0.5:
+                q = since / 0.5
+                pygame.draw.circle(s, tuple(int(v * kk * (1 - q)) for v in STEP_COLOR), pos, 4 + q * 7, 1)
         blind = p is not None and p.alive and p.flash > 0.5
         for u in w.units:
             if u.alive and self.can_see(w, vs, u, team) and not (blind and u.team != team):

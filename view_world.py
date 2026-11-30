@@ -115,7 +115,7 @@ class WorldDrawMixin:
         surf = self.step_surf
         surf.fill((0, 0, 0, 0))
         box = pygame.Rect(size // 2 - rad, size // 2 - rad, rad * 2, rad * 2)
-        for x, y, k in hints:
+        for x, y, k, _ in hints:
             near = 1 - min(1.0, math.hypot(x - p.x, y - p.y) / STEP_HEAR)  # 1 = 很近
             a = -math.atan2(y - p.y, x - p.x)  # pygame 的弧角度是逆時針、y 朝上
             half = 0.2 + 0.18 * near

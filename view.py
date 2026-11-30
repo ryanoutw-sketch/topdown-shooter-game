@@ -10,7 +10,7 @@ import random
 
 import pygame
 
-from config import SW, SH, MW, MH, TILE, ZOOM, VW, VH, FOOTSTEP_HINT, STEP_HEAR, STEP_LIFE
+from config import SW, SH, MW, MH, TILE, ZOOM, VW, VH, FOOTSTEP_HINT, STEP_HEAR, STEP_HOLD, STEP_FADE
 from utils import font, text_surface, view_r, fit_width
 from view_hud import HudMixin
 from view_menus import MenuMixin
@@ -76,20 +76,21 @@ class View(WorldDrawMixin, HudMixin, MenuMixin):
         vs = [o for o in w.units if o.alive and not o.bot and o.team == team]
         return vs or None
     def step_hints(self, w, fx, me):
-        """要提示的敵人腳步：[(x, y, 剩餘比例)]。只顯示敵人、聽得到範圍內、現在看不到那個人的。"""
+        """要提示的敵人腳步：[(x, y, 亮度 0~1, 距離上一步幾秒)]。只顯示敵人、聽得到範圍內、現在看不到那個人的。"""
         p = w.unit(me)
         if not FOOTSTEP_HINT or not p or not p.alive or not fx.steps:
             return []
         team = self.my_team(w, me)
         vs = self.viewers(w, me)
         out = []
-        for x, y, uid, t, life in fx.steps:
+        for uid, (x, y, _, _, t, since) in fx.steps.items():
             if t == team or math.hypot(x - p.x, y - p.y) > STEP_HEAR:
                 continue
             u = w.unit(uid)
-            if u is not None and u.alive and self.can_see(w, vs, u, team):
-                continue  # 已經看得到人了，不用提示
-            out.append((x, y, life / STEP_LIFE))
+            if u is None or not u.alive or self.can_see(w, vs, u, team):
+                continue  # 已經死了，或已經看得到人了，不用提示
+            k = 1.0 if since < STEP_HOLD else 1 - (since - STEP_HOLD) / STEP_FADE  # 有聲音全亮，沒聲音後慢慢淡
+            out.append((x, y, max(0.0, k), since))
         return out
 
     @staticmethod

@@ -48,7 +48,8 @@ FOOTSTEP_HINT = True
 STEP_DIST = 80        # 跑步每走幾 px 算踩一步（按住 Shift 靜步走不會產生腳步）
 STEP_HEAR = 900       # 多遠以內的敵人腳步會提示
 STEP_JITTER = 25      # 提示位置的隨機偏移（只告訴你大概方向，不是透視）
-STEP_LIFE = 1.0       # 每個提示顯示幾秒
+STEP_HOLD = 0.8       # 最後一步之後，提示還保持全亮幾秒
+STEP_FADE = 1.5       # 之後花幾秒慢慢淡掉
 STEP_COLOR = (239, 159, 39)
 
 # 閃光彈：引爆時間、影響半徑、最長致盲秒數（全白 FLASH_WHITE 秒後才開始淡出）

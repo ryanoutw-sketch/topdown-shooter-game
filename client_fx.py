@@ -4,7 +4,7 @@
 import math
 import random
 
-from config import STEP_JITTER, STEP_LIFE
+from config import STEP_JITTER, STEP_HOLD, STEP_FADE
 
 
 class FX:
@@ -12,7 +12,8 @@ class FX:
 
     def __init__(self, sounds):
         self.sounds = sounds
-        self.parts, self.tracers, self.steps = [], [], []  # steps：敵人腳步提示
+        self.parts, self.tracers = [], []
+        self.steps = {}  # 腳步提示：uid → [顯示x, 顯示y, 目標x, 目標y, 隊伍, 距離上一步幾秒]
         self.shake = self.hurt = self.hitmark = 0.0
         self.flash_peak = 0.0  # 這次被閃的最長秒數（決定全白多久）
         self.snap = None  # 被閃那一刻的畫面（殘影）
@@ -37,9 +38,14 @@ class FX:
             if k == "shot":
                 self.parts.append([e[1], e[2], 0, 0, 0.05, 0.05, (255, 230, 140), 9])
                 self.play(e[3], e[1], e[2], listener)
-            elif k == "fs":  # 腳步：[x, y, uid, team, 剩餘秒數]，位置加隨機偏移
+            elif k == "fs":  # 腳步：每個敵人一個提示，有新的一步就保持全亮、目標位置更新（加隨機偏移）
                 j = STEP_JITTER
-                self.steps.append([e[1] + random.uniform(-j, j), e[2] + random.uniform(-j, j), e[3], e[4], STEP_LIFE])
+                tx, ty = e[1] + random.uniform(-j, j), e[2] + random.uniform(-j, j)
+                st = self.steps.get(e[3])
+                if st:
+                    st[2], st[3], st[4], st[5] = tx, ty, e[4], 0.0
+                else:
+                    self.steps[e[3]] = [tx, ty, tx, ty, e[4], 0.0]
             elif k == "tr":
                 self.tracers.append([e[1], e[2], e[3], e[4], 0.07])
             elif k == "blood":
@@ -95,9 +101,14 @@ class FX:
             p[3] *= 0.9
             p[4] -= dt
         self.parts = [p for p in self.parts if p[4] > 0][-1500:]
-        for st in self.steps:
-            st[4] -= dt
-        self.steps = [st for st in self.steps if st[4] > 0][-200:]
+        for uid in list(self.steps):
+            st = self.steps[uid]
+            st[5] += dt
+            k = min(1.0, dt * 5)  # 顯示位置平滑地跟著目標，不會跳
+            st[0] += (st[2] - st[0]) * k
+            st[1] += (st[3] - st[1]) * k
+            if st[5] > STEP_HOLD + STEP_FADE:
+                del self.steps[uid]
         for t in self.tracers:
             t[4] -= dt
         self.tracers = [t for t in self.tracers if t[4] > 0]
@@ -106,6 +117,7 @@ class FX:
         self.hitmark = max(0.0, self.hitmark - dt)
 
     def reset(self):
-        self.parts, self.tracers, self.steps = [], [], []  # steps：敵人腳步提示
+        self.parts, self.tracers = [], []
+        self.steps = {}  # 腳步提示：uid → [顯示x, 顯示y, 目標x, 目標y, 隊伍, 距離上一步幾秒]
         self.flash_peak, self.snap = 0.0, None
         self.shake = self.hurt = self.hitmark = 0.0

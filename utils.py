@@ -73,5 +73,5 @@ def local_ip():
 
 def view_r(u):
     """角色目前的視野半徑（u 需要有 weapon 與 primary）。"""
-    w = u.weapon or WEAPONS[u.primary]
+    w = u.weapon or WEAPONS[u.primary or "pistol"]
     return w["view"]

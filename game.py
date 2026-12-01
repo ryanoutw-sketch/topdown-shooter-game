@@ -7,7 +7,8 @@ import math
 import random
 
 from bots import BotMixin
-from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, BOT_NAMES, PRIMARIES, NADES, SLOTS,
+from economy import EconomyMixin
+from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, HALF_ROUNDS, BOT_NAMES, NADES, SLOTS,
                     WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME)
 from grid import MapGrid, Smoke, Fire
 from map_data import MAPS
@@ -15,7 +16,7 @@ from units import Unit, Nade
 from utils import tile_center, ang_diff
 
 
-class Game(BotMixin, MapGrid):
+class Game(EconomyMixin, BotMixin, MapGrid):
     def __init__(self):
         super().__init__()
         self.mode, self.diff = "coop", 2
@@ -45,6 +46,7 @@ class Game(BotMixin, MapGrid):
         self.timer, self.end_t, self.rw, self.reason = ROUND_TIME, 0.0, None, ""
         self.freeze = self.slow = 0.0   # 回合開始凍結時間、回合結束慢動作（剩餘秒數）
         self.next_id = 1
+        self.reset_economy()
 
     def begin_match(self):
         self.reset_match()
@@ -65,7 +67,8 @@ class Game(BotMixin, MapGrid):
     def human_team(self, uid, rnd):
         if self.mode == "coop":
             return "CT"
-        return "CT" if (uid == 0) == (rnd % 2 == 1) else "T"
+        first_half = rnd <= HALF_ROUNDS
+        return "CT" if (uid == 0) == first_half else "T"
 
     def ev(self, *a):
         self.events.append(list(a))
@@ -79,7 +82,7 @@ class Game(BotMixin, MapGrid):
             team = self.human_team(uid, self.round)
             spot = self.mp["ct_spots" if team == "CT" else "t_spots"][used[team]]
             used[team] += 1
-            self.units.append(Unit(uid, *tile_center(spot), team, self.picks.get(uid, "m4"), False, self.names[uid]))
+            self.units.append(self.spawn_human(uid, *tile_center(spot), team))
         if self.mode == "coop":
             n = min(len(BOT_NAMES), self.D["bots"] + 2 * (len(self.humans) - 1))
             spots = random.sample(self.free_tiles(self.mp["t_spawn"]), n)
@@ -94,6 +97,7 @@ class Game(BotMixin, MapGrid):
         self.nades, self.smokes, self.fires = [], [], []
         self.fire_tiles = set()
         self.picks = {}
+        self.round_start_economy()
         self.timer = ROUND_TIME
         self.freeze = FREEZE_TIME
         self.state = "live"
@@ -104,6 +108,7 @@ class Game(BotMixin, MapGrid):
         elif rw >= 0:
             self.score[rw] += 1
         self.rw, self.reason = rw, reason
+        self.round_end_rewards(rw)
         self.state = "end"
         self.end_t = END_TIME
         self.slow = 0.0 if self.timer <= 0 else SLOWMO_TIME  # 有人被擊倒才慢動作，時間到不用
@@ -205,6 +210,8 @@ class Game(BotMixin, MapGrid):
             return
         if attacker and attacker.bot and self.mode == "coop":
             dmg *= COOP_BOT["dmg"]
+        dmg = self.armor_hit(v, dmg)
+        self.track_damage(v, dmg, attacker)
         v.hp -= dmg
         v.since_hit = 0.0
         if not v.bot:
@@ -222,6 +229,7 @@ class Game(BotMixin, MapGrid):
                 self.stats[v.uid][1] += 1
             if not attacker.bot and attacker.team != v.team:
                 self.stats[attacker.uid][0] += 1
+            self.kill_rewards(v, attacker, wname)
 
     # ---------------- 投擲物
     def throw(self, u, kind, tx, ty):
@@ -339,6 +347,8 @@ class Game(BotMixin, MapGrid):
             return
         if slot in NADES and u.nades[slot] <= 0:
             return
+        if slot not in NADES and slot not in u.guns:
+            return
         u.last_slot, u.slot = u.slot, slot
         u.reload_t = 0
         u.cd = max(u.cd, 0.3)
@@ -388,7 +398,7 @@ class Game(BotMixin, MapGrid):
                 kind = p.slot
                 self.throw(p, kind, mx, my)
                 if p.nades[kind] <= 0:
-                    p.slot = "primary"
+                    p.slot = "primary" if "primary" in p.guns else "pistol"
                 p.cd = 0.5
         else:
             w = p.weapon
@@ -411,8 +421,15 @@ class Game(BotMixin, MapGrid):
     def update(self, dt, inputs):
         if self.state == "buy":
             for uid, inp in inputs.items():
-                if inp and uid in self.humans and inp.get("pick") in PRIMARIES:
-                    self.picks[uid] = inp["pick"]
+                if not inp or uid not in self.humans:
+                    continue
+                for c in inp.get("cmds", []):
+                    if c[0] == "buy":
+                        self.buy(uid, c[1])
+                    elif c[0] == "sell":
+                        self.sell(uid, c[1])
+                if inp.get("pick") == "ready":
+                    self.picks[uid] = True
             if self.humans and all(h in self.picks for h in self.humans):
                 self.start_round()
             return
@@ -434,6 +451,8 @@ class Game(BotMixin, MapGrid):
             self.end_t -= dt
             if self.end_t <= 0:
                 self.state = "over" if max(self.score) >= WIN_ROUNDS else "buy"
+                if self.state == "buy":
+                    self.carry_over()
             return
         self.update_world(dt)
         if self.freeze > 0:  # 回合開始凍結：只能轉頭瞄準，不能移動/開槍，NPC 不動，回合時間不走
@@ -478,6 +497,7 @@ class Game(BotMixin, MapGrid):
             "humans": self.humans, "picks": list(self.picks), "stats": self.stats, "names": self.names,
             "side": [self.human_team(0, nxt), self.human_team(1, nxt)], "conn": connected, "notice": self.notice,
             "u": [u.ser() for u in self.units],
+            "eco": self.economy_snapshot(), "half": HALF_ROUNDS,
             "n": [[n.kind, round(n.x), round(n.y)] for n in self.nades],
             "sm": [[s.id, s.x, s.y, round(s.age, 2)] for s in self.smokes],
             "fi": [[f.id, f.x, f.y, round(f.age, 2)] for f in self.fires],

@@ -14,6 +14,7 @@ class FX:
         self.sounds = sounds
         self.parts, self.tracers = [], []
         self.steps = {}  # 腳步提示：uid → [顯示x, 顯示y, 目標x, 目標y, 隊伍, 距離上一步幾秒]
+        self.cash = []
         self.shake = self.hurt = self.hitmark = 0.0
         self.flash_peak = 0.0  # 這次被閃的最長秒數（決定全白多久）
         self.snap = None  # 被閃那一刻的畫面（殘影）
@@ -46,6 +47,8 @@ class FX:
                     st[2], st[3], st[4], st[5] = tx, ty, e[4], 0.0
                 else:
                     self.steps[e[3]] = [tx, ty, tx, ty, e[4], 0.0]
+            elif k == "cash" and e[1] == me:  # 拿到 / 被扣錢：[金額, 原因, 剩餘秒數]
+                self.cash.append([e[2], e[3], 3.0])
             elif k == "tr":
                 self.tracers.append([e[1], e[2], e[3], e[4], 0.07])
             elif k == "blood":
@@ -101,6 +104,9 @@ class FX:
             p[3] *= 0.9
             p[4] -= dt
         self.parts = [p for p in self.parts if p[4] > 0][-1500:]
+        for c in self.cash:
+            c[2] -= dt
+        self.cash = [c for c in self.cash if c[2] > 0]
         for uid in list(self.steps):
             st = self.steps[uid]
             st[5] += dt
@@ -119,5 +125,6 @@ class FX:
     def reset(self):
         self.parts, self.tracers = [], []
         self.steps = {}  # 腳步提示：uid → [顯示x, 顯示y, 目標x, 目標y, 隊伍, 距離上一步幾秒]
+        self.cash = []
         self.flash_peak, self.snap = 0.0, None
         self.shake = self.hurt = self.hitmark = 0.0

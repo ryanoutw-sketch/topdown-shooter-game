@@ -34,6 +34,8 @@ def poll():
             keys.append(e.key)
         elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
             clicked = True
+        elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
+            keys.append(RCLICK)  # 右鍵（買槍畫面退款用），當成一個特殊按鍵傳下去
         elif e.type == pygame.MOUSEWHEEL:
             wheel += e.y
     return quit_, keys, clicked, wheel
@@ -46,15 +48,22 @@ def build_input(view, state, keys_down, clicked, wheel, mouse, rects):
            "sh": int(k[pygame.K_LSHIFT] or k[pygame.K_RSHIFT]),
            "mx": round(mouse[0] / ZOOM + view.cam[0], 1), "my": round(mouse[1] / ZOOM + view.cam[1], 1),
            "held": int(pygame.mouse.get_pressed()[0]), "click": clicked, "cmds": []}
-    if state == "buy":
+    if state == "buy":  # 商店：左鍵買、右鍵退款、1–5 快速買主武器、Enter 準備
         pick = None
         for key in keys_down:
             if pygame.K_1 <= key <= pygame.K_5:
-                pick = PRIMARIES[key - pygame.K_1]
-        if clicked and rects:
-            for i, r in enumerate(rects):
-                if r.collidepoint(mouse):
-                    pick = PRIMARIES[i]
+                inp["cmds"].append(["buy", PRIMARIES[key - pygame.K_1]])
+            elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                pick = "ready"
+        for r, act in rects or []:
+            if not r.collidepoint(mouse):
+                continue
+            if act == "ready" and clicked:
+                pick = "ready"
+            elif act != "ready" and clicked:
+                inp["cmds"].append(["buy", act])
+            elif act != "ready" and RCLICK in keys_down:
+                inp["cmds"].append(["sell", act])
         inp["pick"] = pick
         inp["click"] = False
     elif state == "live":
@@ -68,6 +77,9 @@ def build_input(view, state, keys_down, clicked, wheel, mouse, rects):
         if wheel:
             inp["cmds"].append(["wheel", wheel])
     return inp
+
+
+RCLICK = -3  # 右鍵的特殊按鍵代號
 
 
 class _Pos:
@@ -164,7 +176,7 @@ class Screen:
         if st == "lobby":
             self.rects = v.lobby(S, self.me, is_host, mouse, ip, port, w)
         elif st == "buy":
-            self.rects = v.buy_menu(w, self.me, mouse, self.my_pick)
+            self.rects = v.buy_menu(w, self.me, mouse, self.my_pick == "ready")
         elif st == "over":
             an.draw_over(S, self.me, is_host)
         else:

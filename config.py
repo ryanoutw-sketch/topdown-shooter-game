@@ -9,11 +9,12 @@ PORT = 5555
 TILE = 40
 MW, MH = 50, 38
 ROUND_TIME = 115
-WIN_ROUNDS = 5
+WIN_ROUNDS = 8       # 先贏 8 回合獲勝
+HALF_ROUNDS = 7      # 打完第 7 回合換邊（對戰），雙方金錢重設、再打一次手槍局
 R = 13  # 角色半徑
 
 # 遊戲版本：兩台電腦版本不同時，大廳會警告（改了連線內容或新增地圖時請更新）
-GAME_VERSION = "2026.11-steps"
+GAME_VERSION = "2026.11-economy"
 
 # ---------------- 動畫
 INTRO_TIME = 3.4      # 開啟遊戲的標題動畫（任意鍵可跳過）
@@ -27,6 +28,8 @@ END_TIME = 3.6        # 回合結束畫面總長（含慢動作）
 WEAPONS = {
     "pistol": dict(name="USP-S Pistol", dmg=34, rate=0.17, mag=12, res=48, reload=1.6, spread=0.012,
                    move=0.05, recoil=0.03, speed=245, pellets=1, range=1400, auto=False, snd="shot", length=14, view=520),
+    "deagle": dict(name="Desert Eagle", dmg=63, rate=0.27, mag=7, res=35, reload=2.2, spread=0.016,
+                   move=0.10, recoil=0.07, speed=230, pellets=1, range=1800, auto=False, snd="shot", length=16, view=560),
     "smg": dict(name="MP7 SMG", dmg=24, rate=0.075, mag=30, res=120, reload=2.0, spread=0.03,
                 move=0.035, recoil=0.012, speed=238, pellets=1, range=1200, auto=True, snd="shot", length=18, view=500),
     "m4": dict(name="M4A4 Rifle", dmg=32, rate=0.092, mag=30, res=90, reload=2.4, spread=0.007,
@@ -42,6 +45,24 @@ PRIMARIES = ["smg", "m4", "ak", "shotgun", "awp"]
 NADES = ("he", "smoke", "molotov", "flash")
 NADE_NAMES = {"he": "HE Grenade", "smoke": "Smoke Grenade", "molotov": "Molotov", "flash": "Flashbang"}
 SLOTS = ["primary", "pistol", "he", "smoke", "molotov", "flash"]
+
+# ---------------- 經濟（類似 CS：擊殺、勝敗拿錢，買槍、副武器、防彈衣、投擲物）
+START_MONEY = 800     # 第 1 回合與換邊後的手槍局起始金錢
+MAX_MONEY = 10000
+PRICES = {"smg": 1500, "m4": 3100, "ak": 2700, "shotgun": 1050, "awp": 4750,
+          "deagle": 700, "armor": 650, "he": 300, "smoke": 300, "molotov": 400, "flash": 200}
+ITEM_NAMES = {"deagle": "Desert Eagle", "armor": "Kevlar Vest", "pistol": "USP-S Pistol"}
+KILL_REWARD = {"pistol": 300, "deagle": 300, "smg": 600, "shotgun": 900, "ak": 300, "m4": 300, "awp": 100,
+               "he": 300, "molotov": 300}
+COOP_KILL_SCALE = 0.5            # 合作模式殺 NPC 只拿一半（一回合會殺很多隻）
+WIN_REWARD = 3250
+COOP_WIN_REWARD = 2500
+LOSS_BONUS = (1400, 1900, 2400, 2900, 3400)  # 連輸第 1、2、3… 場的補償；贏一場降一級
+ASSIST_REWARD, ASSIST_DMG = 100, 40          # 合作：對隊友殺死的敵人打出 40 以上傷害
+TEAM_DMG_PENALTY = 300           # 合作：誤傷隊友（每回合每位隊友只扣一次）
+TEAMKILL_PENALTY = 300           # 合作：殺死隊友再扣
+ARMOR_ABSORB = 0.30              # 防彈衣：受到傷害 −30%
+ARMOR_WEAR = 0.5                 # 每受到 1 點傷害，防彈衣耐久 −0.5（滿是 100）
 
 # 腳步提示（畫面上的方向弧 + 小地圖聲納圈，不是聲音）
 FOOTSTEP_HINT = True

@@ -13,12 +13,16 @@ class Unit:
         self.hp = 100.0
         self.alive = True
         self.angle = math.pi / 2 if team == "CT" else -math.pi / 2
-        self.guns = {"primary": primary, "pistol": "pistol"}
+        self.guns = {"pistol": "pistol"}  # 沒買主武器時只有手槍
+        if primary:
+            self.guns["primary"] = primary
+        self.armor = 0.0  # 防彈衣耐久（0–100）
+        self.dmg_by = {}  # 誰打了我多少傷害（算助攻）
         self.mag = {k: WEAPONS[w]["mag"] for k, w in self.guns.items()}
         self.res = {k: WEAPONS[w]["res"] for k, w in self.guns.items()}
         self.nades = {"he": 1, "smoke": 1, "molotov": 1, "flash": 1}
         self.flash = 0.0  # 被閃光彈致盲的剩餘秒數
-        self.slot, self.last_slot = "primary", "pistol"
+        self.slot, self.last_slot = ("primary" if primary else "pistol"), "pistol"
         self.cd = self.reload_t = self.recoil = self.moving = 0.0
         self.since_hit = 99.0
         # NPC 用
@@ -35,18 +39,22 @@ class Unit:
 
     @property
     def primary(self):
-        return self.guns["primary"]
+        return self.guns.get("primary")
+
+    def set_pistol(self, key):
+        self.guns["pistol"] = key
+        self.mag["pistol"], self.res["pistol"] = WEAPONS[key]["mag"], WEAPONS[key]["res"]
 
     def ser(self):
         w = self.weapon
         return [self.uid, self.name, self.team, int(self.bot), round(self.x, 1), round(self.y, 1),
-                round(self.angle, 3), round(self.hp, 1), int(self.alive), self.guns["primary"], self.slot,
+                round(self.angle, 3), round(self.hp, 1), int(self.alive), self.guns.get("primary", ""), self.slot,
                 self.mag.get(self.slot, 0), self.res.get(self.slot, 0),
                 round(self.reload_t / w["reload"], 2) if (w and self.reload_t > 0) else 0,
                 self.nades["he"], self.nades["smoke"], self.nades["molotov"],
                 round(self.moving, 2), round(self.recoil, 3),
                 int(not self.bot and self.since_hit > REGEN_DELAY and self.hp < 100),
-                self.nades["flash"], round(self.flash, 2)]
+                self.nades["flash"], round(self.flash, 2), self.guns["pistol"], int(self.armor)]
 
 
 class Nade:

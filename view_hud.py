@@ -72,6 +72,19 @@ class HudMixin:
                 x += i.get_width()
             y += 32
 
+        # 金錢（左下，血量上方）＋ 剛拿到/被扣的錢
+        if S.get("eco") and me in (0, 1):
+            money = S["eco"]["m"][me]
+            pygame.draw.rect(s, (20, 20, 25), (14, SH - 106, 150, 36), border_radius=8)
+            self.text(f"$ {money:,}", self.f_m, (120, 220, 120), (28, SH - 88), "midleft", max_w=130)
+            y = SH - 128
+            for amt, lab, life in reversed(fx.cash[-4:]):
+                a = min(1.0, life)
+                col = (120, 230, 120) if amt >= 0 else (240, 90, 80)
+                col = tuple(int(c * a + 20 * (1 - a)) for c in col)
+                self.text(f"{'+' if amt >= 0 else '−'}${abs(amt):,}  {lab}", self.f_s, col, (24, y), "midleft", max_w=320)
+                y -= 24
+
         if p is None:
             self.text("Spectating — you'll join next round", self.f_m, (240, 240, 240), (SW // 2, SH - 40), "center")
         elif not p.alive:
@@ -94,14 +107,18 @@ class HudMixin:
         pygame.draw.rect(s, (60, 60, 60), (bx, SH - 44, bw, 10))
         pygame.draw.rect(s, (90, 220, 110) if p.hp > 30 else (240, 70, 60), (bx, SH - 44, bw * p.hp / 100, 10))
 
-        labels = {"primary": WEAPONS[p.primary]["name"], "pistol": WEAPONS["pistol"]["name"],
+        if p.armor > 0:  # 防彈衣耐久（金錢框右邊）
+            pygame.draw.rect(s, (20, 20, 25), (170, SH - 106, 74, 36), border_radius=8)
+            self.text(f"Armor {p.armor}", self.f_s, (130, 180, 240), (207, SH - 88), "center", max_w=68)
+        labels = {"primary": WEAPONS[p.primary]["name"] if p.primary else "No primary",
+                  "pistol": WEAPONS[p.pistol]["name"],
                   "he": f"HE x{p.nades['he']}", "smoke": f"Smoke x{p.nades['smoke']}",
                   "molotov": f"Molotov x{p.nades['molotov']}", "flash": f"Flash x{p.nades['flash']}"}
         cw = 112
         x = SW // 2 - (len(SLOTS) * (cw + 6) - 6) // 2
         for i, sl in enumerate(SLOTS):
             sel = sl == p.slot
-            empty = sl in NADES and p.nades[sl] <= 0
+            empty = (sl in NADES and p.nades[sl] <= 0) or (sl == "primary" and not p.primary)
             r = pygame.Rect(x, SH - 46, cw, 34)
             pygame.draw.rect(s, (60, 70, 90) if sel else (20, 20, 25), r, border_radius=6)
             if sel:

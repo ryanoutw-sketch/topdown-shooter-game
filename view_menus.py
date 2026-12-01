@@ -3,7 +3,8 @@
 """
 import pygame
 
-from config import SW, SH, MW, MH, WEAPONS, PRIMARIES, DIFFS, MODE_NAMES, GAME_VERSION
+from config import (SW, SH, MW, MH, WEAPONS, PRIMARIES, DIFFS, MODE_NAMES, GAME_VERSION, PRICES,
+                    START_MONEY, WIN_ROUNDS)
 from map_data import MAPS, MAP_ORDER, spawn_where
 from utils import team_col
 
@@ -81,7 +82,8 @@ class MenuMixin:
             self.text(notice, self.f_s if len(notice) > 70 else self.f_m, (255, 110, 90), (SW // 2, 672), "center")
         return acts
 
-    def buy_menu(self, w, me, mouse, my_pick):
+    def buy_menu(self, w, me, mouse, ready):
+        """商店：左邊主武器、右邊副武器／防彈衣／投擲物，上方金錢，下方上回合收入與準備按鈕。"""
         s, S = self.s, w.s
         bg = getattr(self, "_buy_bg", None)
         if bg is None or getattr(self, "_buy_bg_map", None) != w.map_id:  # 背景（縮小的地圖＋暗色遮罩）每張地圖只畫一次
@@ -93,47 +95,112 @@ class MenuMixin:
             bg.blit(ov, (0, 0), special_flags=pygame.BLEND_ALPHA_SDL2)
             self._buy_bg, self._buy_bg_map = bg, w.map_id
         s.blit(bg, (0, 0))
+        eco = S["eco"]
+        money, kit, refundable = eco["m"][me], eco["kit"][me], eco["hist"][me]
         team = S["side"][me]
-        self.text(f"Round {S['round'] + 1} — Choose Your Primary", self.f_xl, (240, 240, 240), (SW // 2, 60), "center")
+        gold, grey = (230, 200, 90), (120, 120, 125)
+
+        self.text(f"Round {S['round'] + 1} · Buy Phase", self.f_l, (240, 240, 240), (40, 24), max_w=700)
+        self.text(f"$ {money:,}", self.f_l, (120, 220, 120), (SW - 40, 24), "topright", max_w=320)
         if S["mode"] == "coop":
-            sub = f"Score  Defenders (you) {S['score'][0]} : {S['score'][1]} Attackers (NPC)"
+            sub = f"Defenders (you) {S['score'][0]} : {S['score'][1]} Attackers (NPC)   ·   First to {WIN_ROUNDS}"
         else:
             role = f"{'Defenders' if team == 'CT' else 'Attackers'} ({spawn_where(S.get('map'), team)} spawn)"
-            sub = f"Score  You {S['score'][me]} : {S['score'][1 - me]} Opponent      This round: {role}"
-        self.text(sub, self.f_m, team_col(team), (SW // 2, 118), "center")
+            sub = f"You {S['score'][me]} : {S['score'][1 - me]} Opponent   ·   First to {WIN_ROUNDS}   ·   This half: {role}"
+        self.text(sub, self.f_m, team_col(team), (40, 80), max_w=700)
+        if eco.get("halftime"):
+            msg = "Halftime — sides switched, money reset" if S["mode"] != "coop" else "Halftime — money reset"
+            self.text(f"{msg} to ${START_MONEY} (pistol round)", self.f_m, (255, 170, 70), (SW - 40, 80), "topright", max_w=480)
+
         rects = []
+
+        def card(r, title, price, item, owned, extra="", top=False):
+            """一個商品格：已擁有的在價格位置顯示 ✔ Owned／✔ Kept，滑到可退款的上面顯示退多少錢。"""
+            hover = r.collidepoint(mouse)
+            afford = owned or price is None or money >= price
+            pygame.draw.rect(s, (55, 65, 90) if hover and afford else (28, 32, 42), r, border_radius=10)
+            if owned:
+                pygame.draw.rect(s, gold, r, 3, border_radius=10)
+            if owned and item in refundable and hover:
+                ptxt, pcol = f"Refund ${price:,}", (255, 160, 70)
+            elif owned:
+                ptxt, pcol = ("Owned" if item in refundable or item is None else "Kept"), gold
+            else:
+                ptxt = "Free" if price is None else f"${price:,}"
+                pcol = (120, 220, 120) if afford else (200, 90, 80)
+            two = top or bool(extra)  # 有第二行（主武器的數值條、或額外說明）時標題放上面，否則上下置中
+            ty = r.y + 8 if two else r.centery
+            anchor_l, anchor_r = ("topleft", "topright") if two else ("midleft", "midright")
+            pr = self.text(ptxt, self.f_m if not owned else self.f_s, pcol, (r.right - 14, ty + (4 if two and owned else 0)),
+                           anchor_r, max_w=150)
+            left = pr.left
+            if owned and not (item in refundable and hover):  # 自己畫一個勾勾（有些字型沒有 ✔）
+                cx, cy = pr.left - 12, pr.centery
+                pygame.draw.lines(s, gold, False, [(cx - 6, cy), (cx - 2, cy + 4), (cx + 6, cy - 5)], 3)
+                left = cx - 8
+            self.text(title, self.f_m, (240, 240, 240) if afford else grey, (r.x + 14, ty), anchor_l,
+                      max_w=left - r.x - 24)
+            if extra:
+                self.text(extra, self.f_s, (170, 170, 170), (r.x + 14, r.bottom - 8), "bottomleft", shadow=False,
+                          max_w=r.w - 28)
+            if item:
+                rects.append((r, item))
+
+        # 主武器
+        self.text("Primary", self.f_m, (200, 200, 200), (40, 128))
         for i, key in enumerate(PRIMARIES):
             wp = WEAPONS[key]
-            r = pygame.Rect(SW // 2 - 420, 160 + i * 80, 840, 68)
-            hover = r.collidepoint(mouse)
-            pygame.draw.rect(s, (55, 65, 90) if hover else (28, 32, 42), r, border_radius=10)
-            if key == my_pick:
-                pygame.draw.rect(s, (230, 200, 90), r, 3, border_radius=10)
-            self.text(f"{i + 1}", self.f_l, (230, 200, 90), (r.x + 36, r.centery), "center")
-            self.text(wp["name"], self.f_m, (240, 240, 240), (r.x + 70, r.centery), "midleft", max_w=190)
+            r = pygame.Rect(40, 160 + i * 72, 700, 64)
+            card(r, f"{i + 1}  {wp['name']}", PRICES[key], key, kit["primary"] == key, top=True)
             stats = [("Dmg", min(1.0, wp["dmg"] * wp["pellets"] / 120)), ("Rate", min(1.0, 0.07 / wp["rate"])),
-                     ("Aim", 1 - min(1.0, (wp["spread"] + wp["move"] * 0.3) / 0.11)), ("Move", (wp["speed"] - 170) / 80),
-                     ("View", (wp["view"] - 380) / 480)]
-            # stats 起點：武器名結束後至少留 16px，且不低於固定欄位寬度。
-            # 每一組的血條都接在實際文字寬度後面，避免固定間距蓋住標籤。
-            name_end = r.x + 70 + self.f_m.size(wp["name"])[0]
-            sx = max(r.x + 270, name_end + 16)
-            bar_w = 54
+                     ("Aim", 1 - min(1.0, (wp["spread"] + wp["move"] * 0.3) / 0.11)), ("Move", (wp["speed"] - 170) / 80)]
+            sx = r.x + 300
             for name, v in stats:
-                label = self.text(name, self.f_s, (180, 180, 180), (sx, r.centery), "midleft", shadow=False, max_w=38)
-                bar_x = label.right + 6
-                pygame.draw.rect(s, (60, 60, 70), (bar_x, r.centery - 5, bar_w, 10))
-                pygame.draw.rect(s, (110, 200, 120) if name != "View" else (110, 170, 240),
-                                 (bar_x, r.centery - 5, bar_w * max(0.05, min(1.0, v)), 10))
-                sx = bar_x + bar_w + 6
-            rects.append(r)
+                label = self.text(name, self.f_s, (170, 170, 170), (sx, r.bottom - 14), "midleft", shadow=False, max_w=40)
+                bx = label.right + 5
+                pygame.draw.rect(s, (60, 60, 70), (bx, r.bottom - 18, 44, 8))
+                pygame.draw.rect(s, (110, 200, 120), (bx, r.bottom - 18, 44 * max(0.05, min(1.0, v)), 8))
+                sx = bx + 44 + 12
+
+        # 副武器
+        x0, cw = 780, 225
+        self.text("Sidearm", self.f_m, (200, 200, 200), (x0, 128))
+        card(pygame.Rect(x0, 160, cw, 64), "USP-S", None, None, kit["pistol"] == "pistol")
+        card(pygame.Rect(x0 + cw + 10, 160, cw, 64), "Desert Eagle", PRICES["deagle"], "deagle", kit["pistol"] == "deagle")
+        # 防彈衣
+        self.text("Equipment", self.f_m, (200, 200, 200), (x0, 236))
+        arm = kit["armor"]
+        card(pygame.Rect(x0, 268, cw * 2 + 10, 64),
+             f"Kevlar Vest  (armor {arm} → 100)" if 0 < arm < 100 else "Kevlar Vest  (−30% damage)",
+             PRICES["armor"], "armor", arm >= 100)
+        # 投擲物
+        self.text("Grenades (1 each)", self.f_m, (200, 200, 200), (x0, 344))
+        for i, n in enumerate(("flash", "he", "smoke", "molotov")):
+            r = pygame.Rect(x0 + (i % 2) * (cw + 10), 376 + (i // 2) * 72, cw, 64)
+            card(r, {"flash": "Flashbang", "he": "HE Grenade", "smoke": "Smoke", "molotov": "Molotov"}[n], PRICES[n], n,
+                 kit["nades"][n] > 0)
+
+        # 上回合收入
+        earn = eco["earn"][me]
+        if earn:
+            total = sum(a for _, a in earn)
+            parts = "  ·  ".join(f"{lab} {'+' if a >= 0 else '−'}${abs(a):,}" for lab, a in earn[-5:])
+            self.text(f"Last round {'+' if total >= 0 else '−'}${abs(total):,}:  {parts}", self.f_s,
+                      (200, 220, 200), (40, 540), max_w=SW - 80)
+
+        # 準備
         status = []
         for uid in S["humans"]:
-            done = uid in S["picks"] or (uid == me and my_pick)
-            status.append(f"{S['names'][uid]} {'✔ Ready' if done else '… Choosing'}")
-        self.text("    ".join(status), self.f_m, (230, 230, 230), (SW // 2, SH - 78), "center")
-        self.text("Vision depends on the gun in hand (grenades use your primary) · Includes USP-S, HE, Smoke, Molotov, Flash · Press 1–5 or click",
-                  self.f_s, (200, 200, 200), (SW // 2, SH - 36), "center")
+            done = uid in S["picks"] or (uid == me and ready)
+            status.append(f"{S['names'][uid]} {'✔ Ready' if done else '… Shopping'}")
+        self.text("    ".join(status), self.f_m, (230, 230, 230), (SW // 2, 580), "center", max_w=SW - 80)
+        r = pygame.Rect(SW // 2 - 140, 608, 280, 50)
+        hover = r.collidepoint(mouse)
+        pygame.draw.rect(s, (70, 130, 80) if ready else ((80, 150, 95) if hover else (50, 100, 62)), r, border_radius=12)
+        self.text("Ready ✔ waiting…" if ready else "Ready (Enter)", self.f_m, (245, 245, 245), r.center, "center", max_w=260)
+        rects.append((r, "ready"))
+        self.text("Left click: buy  ·  Right click: refund  ·  1–5: quick buy primary  ·  Survivors keep their gear",
+                  self.f_s, (190, 190, 190), (SW // 2, SH - 26), "center", max_w=SW - 40)
         return rects
 
     def message(self, lines):

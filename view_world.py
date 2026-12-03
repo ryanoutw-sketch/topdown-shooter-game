@@ -103,6 +103,35 @@ class WorldDrawMixin:
         self.s.blit(dk, (0, 0), special_flags=pygame.BLEND_ALPHA_SDL2)
 
     # ---------------- 世界（直接以 ZOOM 縮放後的座標畫在螢幕上）
+    # 地上的槍：(長度, 槍身顏色, 護木/槍托顏色)
+    GUN_LOOK = {"pistol": (16, (150, 150, 155), (60, 60, 64)), "deagle": (19, (190, 190, 196), (70, 70, 74)),
+                "smg": (25, (70, 72, 78), (40, 40, 44)), "shotgun": (30, (60, 60, 62), (130, 86, 48)),
+                "ak": (34, (50, 50, 52), (150, 96, 50)), "m4": (34, (55, 60, 58), (34, 36, 36)),
+                "awp": (44, (70, 96, 70), (40, 50, 40))}
+
+    def draw_ground_gun(self, key, x, y, gid):
+        """地上的一把槍：淡淡會呼吸的光圈＋俯視的小槍（每把角度不同）。"""
+        s = self.s
+        if x < -60 or y < -60 or x > SW + 60 or y > SH + 60:
+            return
+        ln, body, wood = self.GUN_LOOK.get(key, self.GUN_LOOK["m4"])
+        t = pygame.time.get_ticks() / 1000
+        glow = pygame.Surface((56, 56), pygame.SRCALPHA)
+        pygame.draw.circle(glow, (255, 230, 140, int(50 + 30 * math.sin(t * 3 + gid))), (28, 28), 24)
+        s.blit(glow, (x - 28, y - 28), special_flags=pygame.BLEND_ALPHA_SDL2)
+        a = (gid * 1.7) % math.pi - math.pi / 2
+        ca, sa = math.cos(a), math.sin(a)
+        L = ln * ZOOM
+        p = lambda d, o=0.0: (x + ca * d - sa * o, y + sa * d + ca * o)
+        pygame.draw.line(s, (15, 15, 15), p(-L / 2 - 1), p(L / 2 + 1), 7)          # 外框
+        pygame.draw.line(s, wood, p(-L / 2), p(-L / 6), 5)                          # 槍托 / 護木
+        pygame.draw.line(s, body, p(-L / 6), p(L / 2), 4)                           # 槍身＋槍管
+        pygame.draw.line(s, body, p(-L / 10, 0), p(-L / 10, 5), 3)                  # 握把
+        if key in ("ak", "m4", "smg"):
+            pygame.draw.line(s, (30, 30, 30), p(L / 12, 0), p(L / 12, 6 if key == "ak" else 5), 3)  # 彈匣
+        if key == "awp":
+            pygame.draw.line(s, (20, 20, 20), p(-L / 8, -3), p(L / 6, -3), 3)       # 狙擊鏡
+
     def draw_steps(self, w, fx, me):
         """腳步提示：在自己角色周圍畫一小段弧，指向聽到腳步的方向；越近越粗越亮，慢慢淡掉。"""
         hints = self.step_hints(w, fx, me)
@@ -199,6 +228,8 @@ class WorldDrawMixin:
         for u in w.units:
             if not u.alive:
                 self.draw_unit(u, cx, cy, me, team)
+        for gid, key, gx, gy in getattr(w, "ground", []):
+            self.draw_ground_gun(key, (gx - cx) * Z, (gy - cy) * Z, gid)
         for u in w.units:
             if u.alive and self.can_see(w, vs, u, team):
                 self.draw_unit(u, cx, cy, me, team)

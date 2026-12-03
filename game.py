@@ -9,10 +9,10 @@ import random
 from bots import BotMixin
 from economy import EconomyMixin
 from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, HALF_ROUNDS, BOT_NAMES, NADES, SLOTS,
-                    WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, HE_FUSE, COOK_NADES, NADE_DECEL, NADE_BOUNCE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME)
+                    WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, HE_FUSE, COOK_NADES, NADE_DECEL, NADE_BOUNCE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME, PICKUP_R, PRIMARIES)
 from grid import MapGrid, Smoke, Fire
 from map_data import MAPS
-from units import Unit, Nade
+from units import Unit, Nade, GroundGun
 from utils import tile_center, ang_diff
 
 
@@ -46,6 +46,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         self.timer, self.end_t, self.rw, self.reason = ROUND_TIME, 0.0, None, ""
         self.freeze = self.slow = 0.0   # 回合開始凍結時間、回合結束慢動作（剩餘秒數）
         self.next_id = 1
+        self.ground = []
         self.reset_economy()
 
     def begin_match(self):
@@ -77,6 +78,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
     def start_round(self):
         self.round += 1
         self.units = []
+        self.ground = []  # 地上的槍
         used = {"CT": 0, "T": 0}
         for uid in sorted(self.humans):
             team = self.human_team(uid, self.round)
@@ -231,6 +233,10 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             if v.cook is not None and v.slot in COOK_NADES:  # 手上正在預熱的投擲物掉在地上，照樣會爆
                 self.throw(v, v.slot, v.x, v.y, age=v.cook, drop=True)
                 v.cook = None
+            if "primary" in v.guns:  # 陣亡掉槍：主武器；沒有主武器但有 Deagle 就掉 Deagle
+                self.drop_gun(v, "primary")
+            elif v.guns["pistol"] != "pistol":
+                self.drop_gun(v, "pistol")
             self.feed = (self.feed + [[attacker.name, attacker.team, wname, v.name, v.team, 5.0]])[-5:]
             self.ev("death", round(v.x), round(v.y))
             if not v.bot:
@@ -384,6 +390,12 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                 self.switch(p, p.last_slot)
             elif c[0] == "reload":
                 self.start_reload(p)
+            elif c[0] == "use":  # E：撿起（或交換）最近的槍
+                g = self.nearest_gun(p, PICKUP_R + 12)
+                if g:
+                    self.pickup(p, g)
+            elif c[0] == "drop" and p.slot in ("primary", "pistol"):  # G：把手上的槍丟出去
+                self.drop_gun(p, p.slot, throw=True)
             elif c[0] == "wheel":
                 avail = [sl for sl in SLOTS if sl in p.guns or p.nades.get(sl, 0) > 0]
                 i = avail.index(p.slot) if p.slot in avail else 0
@@ -432,6 +444,60 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                 self.try_fire(p)
 
 
+    # ---------------- 地上的槍
+    def drop_gun(self, u, slot, throw=False):
+        key = u.guns.get(slot)
+        if not key or key == "pistol":  # USP-S 不掉
+            return
+        x, y = u.x, u.y
+        if throw:  # 丟到前方一點，撞牆就近一點
+            for d in (60, 40, 20):
+                tx, ty = u.x + math.cos(u.angle) * d, u.y + math.sin(u.angle) * d
+                if not self.blocked(tx, ty):
+                    x, y = tx, ty
+                    break
+        self.ground.append(GroundGun(self.next_id, key, x, y, u.mag.get(slot, 0), u.res.get(slot, 0), u.uid))
+        self.next_id += 1
+        if slot == "primary":
+            del u.guns["primary"]
+            if u.slot == "primary":
+                u.slot, u.reload_t = "pistol", 0.0
+        else:
+            u.set_pistol("pistol")  # 丟掉 Deagle 換回 USP-S
+            if u.slot == "pistol":
+                u.reload_t = 0.0
+        self.ev("snd", "click", round(x), round(y))
+
+    def nearest_gun(self, u, rad, primary_only=False):
+        best, bd = None, rad
+        for g in self.ground:
+            if primary_only and g.key not in PRIMARIES:
+                continue
+            d = math.hypot(g.x - u.x, g.y - u.y)
+            if d < bd:
+                best, bd = g, d
+        return best
+
+    def pickup(self, u, g):
+        slot = "primary" if g.key in PRIMARIES else "pistol"
+        if slot in u.guns and u.guns[slot] != "pistol":  # 已經有了：自己的槍掉在原地（交換）
+            self.drop_gun(u, slot)
+        u.guns[slot] = g.key
+        u.mag[slot], u.res[slot] = g.mag, g.res
+        u.last_slot, u.slot = u.slot, slot
+        u.cook, u.reload_t, u.cd = None, 0.0, 0.3
+        self.ground.remove(g)
+        self.ev("snd", "click", round(u.x), round(u.y))
+
+    def update_ground(self, dt):
+        for g in self.ground:
+            g.t += dt
+        for u in self.units:  # 沒有主武器的玩家走過步槍會自動撿起來（剛自己丟的 1 秒內不會）
+            if u.alive and not u.bot and "primary" not in u.guns:
+                g = self.nearest_gun(u, PICKUP_R, primary_only=True)
+                if g and not (g.owner == u.uid and g.t < 1.0):
+                    self.pickup(u, g)
+
     def after_throw(self, p):
         p.cook = None
         if p.nades[p.slot] <= 0:
@@ -478,8 +544,18 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                         self.update_human(u, dict(inp, click=False, held=0) if inp else None, sdt)
                 self.update_nades(sdt)
                 self.separate()
-            else:
+            else:  # 自由時間：可以走、開槍、撿槍（擊殺照算，但不影響比分），NPC 也照樣行動
                 self.update_world(dt)
+                for u in self.units:
+                    if u.alive:
+                        if u.bot:
+                            self.update_bot(u, dt)
+                        else:
+                            self.update_human(u, inputs.get(u.uid), dt)
+                self.separate()
+                self.footsteps()
+                self.update_nades(dt)
+                self.update_ground(dt)
             self.end_t -= dt
             if self.end_t <= 0:
                 self.state = "over" if max(self.score) >= WIN_ROUNDS else "buy"
@@ -507,6 +583,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         self.separate()
         self.footsteps()
         self.update_nades(dt)
+        self.update_ground(dt)
         self.check_end()
 
     def footsteps(self):
@@ -530,6 +607,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             "side": [self.human_team(0, nxt), self.human_team(1, nxt)], "conn": connected, "notice": self.notice,
             "u": [u.ser() for u in self.units],
             "eco": self.economy_snapshot(), "half": HALF_ROUNDS,
+            "gw": [[g.id, g.key, round(g.x), round(g.y)] for g in getattr(self, "ground", [])],
             "n": [[n.kind, round(n.x), round(n.y)] for n in self.nades],
             "sm": [[s.id, s.x, s.y, round(s.age, 2)] for s in self.smokes],
             "fi": [[f.id, f.x, f.y, round(f.age, 2)] for f in self.fires],

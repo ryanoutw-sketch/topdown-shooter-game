@@ -64,3 +64,10 @@ class Nade:
         self.kind, self.x, self.y, self.vx, self.vy, self.owner = kind, x, y, vx, vy, owner
         self.age = 0.0
         self.done = False
+
+
+class GroundGun:
+    """掉在地上的槍：保留原本剩的子彈。owner/t 用來避免剛丟出去又被自己自動撿回來。"""
+    def __init__(self, gid, key, x, y, mag, res, owner):
+        self.id, self.key, self.x, self.y, self.mag, self.res, self.owner = gid, key, x, y, mag, res, owner
+        self.t = 0.0

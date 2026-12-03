@@ -66,7 +66,7 @@ def build_input(view, state, keys_down, clicked, wheel, mouse, rects):
                 inp["cmds"].append(["sell", act])
         inp["pick"] = pick
         inp["click"] = False
-    elif state == "live":
+    elif state in ("live", "end"):  # 回合結束的自由時間也可以操作
         for key in keys_down:
             if pygame.K_1 <= key < pygame.K_1 + len(SLOTS):
                 inp["cmds"].append(["slot", SLOTS[key - pygame.K_1]])
@@ -74,6 +74,10 @@ def build_input(view, state, keys_down, clicked, wheel, mouse, rects):
                 inp["cmds"].append(["last"])
             elif key == pygame.K_r:
                 inp["cmds"].append(["reload"])
+            elif key == pygame.K_e:
+                inp["cmds"].append(["use"])   # 撿槍 / 交換
+            elif key == pygame.K_g:
+                inp["cmds"].append(["drop"])  # 丟槍
         if wheel:
             inp["cmds"].append(["wheel", wheel])
     return inp
@@ -127,7 +131,8 @@ class Screen:
         if not self.predict or not S:
             return
         p = w.unit(self.me)
-        if S["st"] != "live" or not p or not p.alive:
+        free = S["st"] == "live" or (S["st"] == "end" and S.get("slow", 0) <= 0)  # 回合中、或回合結束的自由時間
+        if not free or not p or not p.alive:
             self.pred = None
         else:
             if self.pred is None or math.hypot(self.pred.x - p.x, self.pred.y - p.y) > 90:
@@ -200,7 +205,7 @@ class Screen:
                           self.rects if st == "buy" else None)
         if inp.get("pick"):
             self.my_pick = inp["pick"]
-        if st != "live":
+        if st not in ("live", "end"):
             self.fire_lock = True
         elif self.fire_lock:
             if not inp["held"]:

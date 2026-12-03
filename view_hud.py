@@ -6,7 +6,7 @@ import math
 import pygame
 
 from config import (SW, SH, MW, MH, TILE, ZOOM, WIN_ROUNDS, WEAPONS, SLOTS, NADES, NADE_NAMES, TEAM_NAMES, STEP_COLOR,
-                    COOK_NADES, FLASH_FUSE, HE_FUSE)
+                    COOK_NADES, FLASH_FUSE, HE_FUSE, PICKUP_R)
 from utils import team_col, text_surface
 
 
@@ -58,7 +58,8 @@ class HudMixin:
         for i in range(len(foes)):
             pygame.draw.circle(s, team_col(enemy) if i < alive else (70, 70, 70), (bx + (i - (len(foes) - 1) / 2) * 18, 72), 6)
         side_txt = "" if S["mode"] == "coop" else f"  ·  Your team: {TEAM_NAMES[team]}"
-        self.text(f"Round {S['round']}  ·  First to {WIN_ROUNDS} wins{side_txt}", self.f_s, (220, 220, 220), (bx, 92), "center")
+        if S["st"] != "end":  # 回合結束時這個位置是勝負橫幅
+            self.text(f"Round {S['round']}  ·  First to {WIN_ROUNDS} wins{side_txt}", self.f_s, (220, 220, 220), (bx, 92), "center")
 
         # 擊殺紀錄
         y = 14
@@ -85,6 +86,18 @@ class HudMixin:
                 col = tuple(int(c * a + 20 * (1 - a)) for c in col)
                 self.text(f"{'+' if amt >= 0 else '−'}${abs(amt):,}  {lab}", self.f_s, col, (24, y), "midleft", max_w=320)
                 y -= 24
+
+        if p is not None and p.alive:  # 撿槍提示：最近的一把地上的槍
+            near, bd = None, PICKUP_R + 12
+            for gid, key, gx, gy in getattr(w, "ground", []):
+                d = math.hypot(gx - p.x, gy - p.y)
+                if d < bd:
+                    near, bd = key, d
+            if near:
+                slot = "pistol" if near in ("pistol", "deagle") else "primary"
+                swap = (slot == "primary" and p.primary) or (slot == "pistol" and p.pistol != "pistol")
+                msg = f"E  {'Swap for' if swap else 'Pick up'} {WEAPONS[near]['name']}"
+                self.text(msg, self.f_m, (255, 230, 140), (SW // 2, SH - 92), "center", max_w=500)
 
         if p is None:
             self.text("Spectating — you'll join next round", self.f_m, (240, 240, 240), (SW // 2, SH - 40), "center")

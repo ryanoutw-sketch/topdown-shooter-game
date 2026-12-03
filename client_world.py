@@ -53,6 +53,7 @@ class World(MapGrid):
         self.s = snap
         self.units = [VUnit(a) for a in snap["u"]]
         self.nades = snap["n"]
+        self.ground = snap.get("gw", [])  # 地上的槍 [id, 武器, x, y]
         sm = {}
         for sid, x, y, age in snap["sm"]:
             o = self._smokes.get(sid) or Smoke(x, y, sid)

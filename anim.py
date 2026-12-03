@@ -266,14 +266,18 @@ class Animator:
             self.text("GO!", self.f_huge, (20, 14, 6), (SW / 2 + 5, SH / 2 + 115), a * 0.8, sc, shadow=False)
             self.text("GO!", self.f_huge, (255, 228, 120), (SW / 2, SH / 2 + 110), a, sc)
 
-    # ---------------- 回合結束：電影黑邊 + 勝負橫幅 + 比分跳動
+    # ---------------- 回合結束：慢動作時電影黑邊；之後是畫面上方的小橫幅（中間留給玩家撿槍、開槍）
     def draw_end(self, S, me):
         s = self.s
-        h = int(58 * ease_out_cubic((self.t - self.end_t0) / 0.4))
+        slow = S.get("slow", 0) > 0
+        target = 1.0 if slow else 0.0  # 黑邊只在慢動作時出現，自由時間收起來
+        self.bars_k = getattr(self, "bars_k", 0.0)
+        self.bars_k += (target - self.bars_k) * min(1.0, self.dt * 8)
+        h = int(58 * ease_out_cubic(self.bars_k))
         if h > 0:
             pygame.draw.rect(s, (0, 0, 0), (0, 0, SW, h))
             pygame.draw.rect(s, (0, 0, 0), (0, SH - h, SW, h))
-        if S.get("slow", 0) > 0:
+        if slow:
             return
         if self.banner_t is None:
             self.banner_t = self.t
@@ -290,27 +294,37 @@ class Animator:
         else:
             big = "Draw" if S["rw"] < 0 else ("You won the round" if S["rw"] == me else "Opponent won the round")
             col = (230, 230, 230) if S["rw"] < 0 else (CT_COL if S["rw"] == me else T_COL)
-        k = ease_out_cubic(bt / 0.45)
-        w = int(SW * k)
-        y0 = SH // 2 - 125
-        self.band.fill((10, 10, 16, 220))
-        s.blit(self.band, (0, y0), (0, 0, w, 230), special_flags=pygame.BLEND_ALPHA_SDL2)
-        pygame.draw.rect(s, col, (0, y0, w, 4))
-        pygame.draw.rect(s, col, (SW - w, y0 + 226, w, 4))
-        ta = clamp((bt - 0.15) / 0.3)
-        self.text(big, self.f_big, col, (SW / 2, y0 + 62), ta)
-        self.text(S["reason"], self.f_m, (215, 215, 220), (SW / 2, y0 + 126), ta)
-        # 比分：先顯示舊比分，再讓變動的那邊跳成新數字
+        left = max(0, math.ceil(S.get("end_t", 0) - 0.6))
+        if bt > 2.4:  # 顯示 2 秒多之後收成比分板下面的一條細提示，不擋住畫面上方
+            k = ease_out_cubic((bt - 2.4) / 0.3)
+            sw = 520
+            self.band.fill((10, 10, 16, 200))
+            s.blit(self.band, (SW // 2 - sw // 2, 66), (0, 0, sw, int(28 * k)), special_flags=pygame.BLEND_ALPHA_SDL2)
+            pygame.draw.rect(s, col, (SW // 2 - sw // 2, 66, sw, 2))
+            self.text(f"{big}   ·   Next round in {left}", self.f_s, (235, 235, 240), (SW / 2, 80), k)
+            return
+        # 小橫幅：從上方滑下來，放在比分板下面
+        bw, bh = 640, 96
+        y0 = int(68 - (1 - ease_out_cubic(bt / 0.4)) * 170)
+        x0 = SW // 2 - bw // 2
+        self.band.fill((10, 10, 16, 210))
+        s.blit(self.band, (x0, y0), (0, 0, bw, bh), special_flags=pygame.BLEND_ALPHA_SDL2)
+        pygame.draw.rect(s, col, (x0, y0, bw, 3))
+        pygame.draw.rect(s, col, (x0, y0 + bh - 3, bw, 3))
+        ta = clamp((bt - 0.1) / 0.3)
+        self.text(big, self.f_l, col, (SW / 2 - 60, y0 + 32), ta)
+        # 比分：右邊，變動的那邊跳成新數字
         (na, nb), (ca, cb) = self.scores(S, me)
         (oa, ob), _ = self.scores(S, me, self.score_before)
-        pop = bt > 0.55
-        popk = 1 + 0.8 * (1 - ease_out_cubic((bt - 0.55) / 0.35)) if pop else 1.0
-        ya = y0 + 182
-        self.text(":", self.f_title, (230, 230, 230), (SW / 2, ya - 4), ta)
-        self.text(str(na if pop else oa), self.f_title, GOLD if pop and na != oa else ca,
-                  (SW / 2 - 70, ya), ta, popk if na != oa else 1.0)
-        self.text(str(nb if pop else ob), self.f_title, GOLD if pop and nb != ob else cb,
-                  (SW / 2 + 70, ya), ta, popk if nb != ob else 1.0)
+        pop = bt > 0.45
+        popk = 1 + 0.6 * (1 - ease_out_cubic((bt - 0.45) / 0.35)) if pop else 1.0
+        sx = x0 + bw - 85
+        self.text(":", self.f_l, (230, 230, 230), (sx, y0 + 30), ta)
+        self.text(str(na if pop else oa), self.f_l, GOLD if pop and na != oa else ca, (sx - 34, y0 + 32), ta,
+                  popk if na != oa else 1.0)
+        self.text(str(nb if pop else ob), self.f_l, GOLD if pop and nb != ob else cb, (sx + 34, y0 + 32), ta,
+                  popk if nb != ob else 1.0)
+        self.text(f"{S['reason']}   ·   Next round in {left}", self.f_s, (210, 210, 218), (SW / 2, y0 + 72), ta)
 
     # ---------------- 整場結算：標題彈出、彩帶、數字累加
     def draw_over(self, S, me, is_host):

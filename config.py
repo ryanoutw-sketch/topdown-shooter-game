@@ -39,7 +39,7 @@ WEAPONS = {
                move=0.12, recoil=0.025, speed=212, pellets=1, range=2200, auto=True, snd="rifle", length=22, view=620),
     "shotgun": dict(name="Nova Shotgun", dmg=17, rate=0.85, mag=8, res=32, reload=2.8, spread=0.10,
                     move=0.03, recoil=0.0, speed=222, pellets=9, range=650, auto=False, snd="shotgun", length=20, view=440),
-    "awp": dict(name="AWP Sniper", dmg=115, rate=1.45, mag=5, res=30, reload=3.6, spread=0.0015,
+    "awp": dict(name="AWP Sniper", dmg=500, rate=1.45, mag=5, res=30, reload=3.6, spread=0.0015,
                 move=0.28, recoil=0.0, speed=185, pellets=1, range=2800, auto=False, snd="awp", length=28, view=840),
 }
 PRIMARIES = ["smg", "m4", "ak", "shotgun", "awp"]

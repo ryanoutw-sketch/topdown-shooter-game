@@ -128,9 +128,71 @@ MAPS = {
             [(16, 25), (25, 18), (31, 15), (35, 19), (42, 18), (43, 12)],      # 中路 → 拱門 → CT
         ],
     ),
+    # ---------------------------------------------------------------- 工業區（參考雷達圖的整體動線，細節重新設計）
+    "depot": dict(
+        name="Depot",
+        theme="industrial",
+        where={"CT": "left", "T": "right"},
+        floors=_curve([(26, 27), (24, 29), (22, 31)]) + _curve([(31, 28), (29, 30), (28, 33)]) + [  # B Main、B Halls（斜的）
+            (1, 14, 7, 10),    # CT 出生
+            (8, 14, 9, 3),     # Highway（CT → 北）
+            (14, 12, 3, 2),    # Highway → Elektro
+            (8, 9, 13, 3),     # Elektro / Balcony
+            (16, 8, 4, 1),     # Forklift 樓梯 → A 點
+            (12, 2, 15, 6),    # A 點
+            (27, 3, 1, 3),     # A 點東側入口
+            (23, 8, 3, 10),    # A Main
+            (26, 12, 2, 2),    # Boost（A Main ↔ A Long 小窗）
+            (28, 3, 3, 15),    # A Long
+            (31, 14, 11, 4),   # T Truck（T 出生 → A Long）
+            (15, 16, 3, 2),    # White Box（Highway → 中路）
+            (8, 20, 6, 4),     # CT Halls
+            (14, 20, 2, 3),    # CT Connector（CT Halls → 中路）
+            (16, 18, 9, 5),    # 中路
+            (17, 23, 3, 2),    # Checkers 樓梯（中路 → Heaven）
+            (25, 20, 10, 4),   # Garage
+            (24, 24, 8, 3),    # Dumpster（Garage → B Main）
+            (35, 19, 6, 4),    # T 出口 → Garage
+            (41, 17, 8, 10),   # T 出生
+            (32, 26, 12, 6),   # T Boxes（跟 T 出生有 3 格寬的出口）
+            (7, 24, 3, 10),    # Tree（CT Halls → B 點西側）
+            (12, 25, 9, 3),    # Heaven（B 點上方）
+            (10, 28, 11, 6),   # B 點
+            (19, 33, 12, 4),   # Sun Room（B 點後方 ↔ B Halls）
+        ],
+        crates=[],
+        props=[
+            ("crate", 15, 5, 2, 2), ("container", 21, 2, 3, 2), ("pallet", 25, 6, 1, 1), ("barrel", 13, 3, 1, 1),  # A 點
+            ("forklift", 10, 10, 2, 1), ("crate", 18, 11, 1, 1),                               # Elektro
+            ("truck", 9, 15, 3, 1),                                                            # Highway 卡車
+            ("crate", 16, 18, 1, 1), ("sandbags", 19, 21, 2, 1), ("barrel", 24, 18, 1, 1),     # 中路
+            ("truck", 28, 21, 3, 1), ("barrel", 34, 20, 1, 1),                                 # Garage
+            ("dumpster", 27, 25, 2, 1),                                                        # Dumpster
+            ("truck", 35, 15, 3, 1),                                                           # T Truck
+            ("container", 44, 19, 2, 3), ("pallet", 47, 24, 1, 1),                             # T 出生
+            ("crate", 34, 27, 2, 2), ("crate", 38, 29, 1, 1), ("pallet", 40, 27, 1, 1),        # T Boxes
+            ("crate", 14, 30, 2, 2), ("barrel", 11, 32, 1, 1), ("pallet", 18, 29, 1, 1),       # B 點
+            ("tree", 7, 27, 1, 1),                                                             # Tree
+            ("crate", 23, 35, 1, 1), ("barrel", 29, 34, 1, 1),                                 # Sun Room
+            ("container", 2, 15, 2, 2), ("barrel", 6, 22, 1, 1),                               # CT 出生
+        ],
+        indoor=[(25, 20, 10, 4), (19, 33, 12, 4), (8, 9, 13, 3), (12, 25, 9, 3)],  # Garage、Sun Room、Elektro、Heaven
+        plaza=[(12, 2, 15, 6), (10, 28, 11, 6), (1, 14, 7, 10), (41, 17, 8, 10)],
+        ct_spawn=(1, 14, 7, 10),
+        t_spawn=(41, 17, 8, 10),
+        ct_spots=[(3, 19), (5, 21)],
+        t_spots=[(45, 23), (46, 21)],
+        routes=[
+            [(43, 18), (36, 16), (29, 15), (29, 5), (21, 4)],                       # T Truck → A Long → A
+            [(38, 21), (30, 22), (24, 20), (24, 12), (24, 6), (18, 4)],             # Garage → 中路 → A Main → A
+            [(42, 27), (35, 30), (30, 29), (28, 33), (24, 34), (17, 31)],           # T Boxes → B Halls → Sun Room → B
+            [(38, 21), (30, 22), (26, 25), (23, 30), (17, 31)],                     # Garage → Dumpster → B Main → B
+            [(38, 21), (28, 22), (20, 20), (14, 21), (9, 21), (4, 19)],             # 中路 → CT Connector → CT
+        ],
+    ),
 }
 
-MAP_ORDER = ["dunes", "oldtown"]   # 大廳按 G 切換的順序
+MAP_ORDER = ["dunes", "oldtown", "depot"]   # 大廳按 G 切換的順序
 
 
 def spawn_where(map_id, team):

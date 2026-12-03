@@ -4,6 +4,9 @@
   italian  義大利小鎮：紅陶瓦屋頂、石板路、廣場大石板、室內木地板、牆邊爬藤，
            以及物件（fountain 噴泉、coffin 石棺、car 老爺車、cart 推車、barrel 木桶、
            hay 乾草、planter 花台、tomb 墓碑、crate 木箱）
+  industrial 工業區：鐵皮屋頂、水泥地（伸縮縫、油漬）、室內環氧地板＋黃色警示線，
+           以及物件（truck 卡車、forklift 堆高機、container 貨櫃、dumpster 垃圾箱、sandbags 沙包、
+           pallet 棧板、tree 樹、barrel 油桶、crate 木箱）
 底圖使用固定的 32-bit 格式、半透明圖層用 BLEND_ALPHA_SDL2 疊上，macOS 上顯示才會正確。
 """
 import math
@@ -32,7 +35,8 @@ def _tint_spawns(surf, mp):
 
 def render_map(g):
     """依地圖的 theme 畫底圖。g 是 MapGrid（有 grid 與 mp）。"""
-    surf = render_italian(g) if g.mp.get("theme") == "italian" else render_desert(g)
+    theme = g.mp.get("theme")
+    surf = render_italian(g) if theme == "italian" else render_industrial(g) if theme == "industrial" else render_desert(g)
     _tint_spawns(surf, g.mp)
     return surf
 
@@ -231,6 +235,200 @@ def render_italian(g):
             pygame.draw.rect(s, (110, 108, 102), b, 2, border_radius=8)
             pygame.draw.line(s, (100, 98, 94), (b.centerx, b.y + 5), (b.centerx, b.bottom - 5), 2)
             pygame.draw.line(s, (100, 98, 94), (b.centerx - 5, b.y + 10), (b.centerx + 5, b.y + 10), 2)
+        else:  # crate
+            b = R.inflate(-4, -4)
+            pygame.draw.rect(s, (150, 104, 58), b); pygame.draw.rect(s, (96, 64, 34), b, 3)
+            pygame.draw.line(s, (96, 64, 34), b.topleft, b.bottomright, 3); pygame.draw.line(s, (96, 64, 34), b.topright, b.bottomleft, 3)
+    return s
+
+
+# ================================================================ 工業區
+METAL = (92, 100, 108); METAL_D = (66, 72, 80); METAL_L = (124, 132, 140)
+CONC = (152, 150, 144); CONC_D = (122, 120, 114); CONC_L = (172, 170, 164)
+EPOXY = (104, 116, 110); EPOXY_D = (84, 94, 88)
+SAFETY = (232, 190, 40); RUST = (150, 84, 50)
+ROOF_TINTS = [(0, 0, 0), (-8, 4, 10), (14, 2, -10), (-4, -4, -4), (6, 10, 4)]
+
+
+def render_industrial(g):
+    rnd = random.Random(11)
+    s = _new_surface()
+    props = g.mp.get("props", [])
+
+    def is_prop(tx, ty):
+        return any(p[1] <= tx < p[1] + p[3] and p[2] <= ty < p[2] + p[4] for p in props)
+
+    # 1) 屋頂（牆）：一棟棟鐵皮屋，每棟不同色調，波浪鐵皮的直條紋
+    for ty in range(MH):
+        for tx in range(MW):
+            if g.grid[ty][tx] != 1:
+                continue
+            r = pygame.Rect(tx * T, ty * T, T, T)
+            tint = ROOF_TINTS[((tx // 7) * 3 + (ty // 6) * 5) % len(ROOF_TINTS)]
+            base = tuple(max(0, min(255, c + d)) for c, d in zip(METAL, tint))
+            s.fill(base, r)
+            dark = tuple(max(0, c - 22) for c in base)
+            light = tuple(min(255, c + 14) for c in base)
+            vertical = ((tx // 7) + (ty // 6)) % 2 == 0
+            for k in range(0, T, 8):
+                if vertical:
+                    pygame.draw.line(s, dark, (r.x + k, r.y), (r.x + k, r.bottom), 2)
+                    pygame.draw.line(s, light, (r.x + k + 3, r.y), (r.x + k + 3, r.bottom), 1)
+                else:
+                    pygame.draw.line(s, dark, (r.x, r.y + k), (r.right, r.y + k), 2)
+                    pygame.draw.line(s, light, (r.x, r.y + k + 3), (r.right, r.y + k + 3), 1)
+            if tx % 7 == 0:
+                pygame.draw.line(s, (48, 52, 58), r.topleft, r.bottomleft, 3)
+            if ty % 6 == 0:
+                pygame.draw.line(s, (48, 52, 58), r.topleft, r.topright, 3)
+            if rnd.random() < 0.03:  # 屋頂上的通風口
+                pygame.draw.circle(s, METAL_D, r.center, 11)
+                pygame.draw.circle(s, METAL_L, r.center, 11, 2)
+                pygame.draw.line(s, METAL_L, (r.centerx - 7, r.centery), (r.centerx + 7, r.centery), 2)
+    # 2) 地面
+    for ty in range(MH):
+        for tx in range(MW):
+            if g.tile_solid(tx, ty) and not is_prop(tx, ty):
+                continue
+            r = pygame.Rect(tx * T, ty * T, T, T)
+            v = rnd.randint(-6, 6)
+            if inside(g.mp.get("indoor", []), tx, ty):      # 室內：環氧樹脂地板
+                s.fill(tuple(c + v // 2 for c in EPOXY), r)
+                if rnd.random() < 0.15:
+                    pygame.draw.line(s, EPOXY_D, (r.x + rnd.randint(0, 40), r.y), (r.x + rnd.randint(0, 40), r.bottom), 1)
+            elif inside(g.mp.get("plaza", []), tx, ty):     # 大廣場：2x2 格的大水泥板
+                s.fill(tuple(c + v for c in CONC_L), r)
+                if tx % 2 == 0:
+                    pygame.draw.line(s, CONC_D, r.topleft, r.bottomleft, 2)
+                if ty % 2 == 0:
+                    pygame.draw.line(s, CONC_D, r.topleft, r.topright, 2)
+            else:                                            # 一般水泥地：每 3 格一條伸縮縫
+                s.fill(tuple(c + v for c in CONC), r)
+                if tx % 3 == 0:
+                    pygame.draw.line(s, CONC_D, r.topleft, r.bottomleft, 1)
+                if ty % 3 == 0:
+                    pygame.draw.line(s, CONC_D, r.topleft, r.topright, 1)
+            for _ in range(5):  # 水泥的顆粒感
+                c = CONC_D if rnd.random() < 0.5 else CONC_L
+                s.set_at((r.x + rnd.randint(1, 38), r.y + rnd.randint(1, 38)), c)
+            if rnd.random() < 0.04:  # 油漬
+                stain = pygame.Surface((30, 22), pygame.SRCALPHA)
+                pygame.draw.ellipse(stain, (40, 40, 44, 60), stain.get_rect())
+                s.blit(stain, (r.x + rnd.randint(0, 10), r.y + rnd.randint(0, 18)), special_flags=pygame.BLEND_ALPHA_SDL2)
+            if rnd.random() < 0.03:  # 裂縫
+                x0, y0 = r.x + rnd.randint(4, 36), r.y + rnd.randint(4, 36)
+                pts = [(x0, y0)]
+                for _ in range(3):
+                    x0 += rnd.randint(-9, 9); y0 += rnd.randint(-9, 9); pts.append((x0, y0))
+                pygame.draw.lines(s, CONC_D, False, pts, 1)
+    # 3) 牆邊：牆下的水泥路緣＋投影；室內靠牆畫黃色警示線
+    for ty in range(MH):
+        for tx in range(MW):
+            if g.grid[ty][tx] != 0:
+                continue
+            x, y = tx * T, ty * T
+            ind = inside(g.mp.get("indoor", []), tx, ty)
+            if ty > 0 and g.grid[ty - 1][tx] == 1:
+                s.fill((176, 174, 168), (x, y, T, 6))
+                shade = pygame.Surface((T, 10), pygame.SRCALPHA); shade.fill((0, 0, 0, 55))
+                s.blit(shade, (x, y + 6), special_flags=pygame.BLEND_ALPHA_SDL2)
+                if ind:
+                    s.fill(SAFETY, (x, y + 16, T, 3))
+            if tx > 0 and g.grid[ty][tx - 1] == 1:
+                s.fill((166, 164, 158), (x, y, 5, T))
+                if ind:
+                    s.fill(SAFETY, (x + 10, y, 3, T))
+            if ty + 1 < MH and g.grid[ty + 1][tx] == 1:
+                s.fill(METAL_D, (x, y + T - 4, T, 4))
+                if ind:
+                    s.fill(SAFETY, (x, y + T - 14, T, 3))
+            if tx + 1 < MW and g.grid[ty][tx + 1] == 1 and ind:
+                s.fill(SAFETY, (x + T - 13, y, 3, T))
+    # 3b) 出生區邊緣的黃黑斜紋
+    for rect in (g.mp["ct_spawn"], g.mp["t_spawn"]):
+        x, y, w, h = rect
+        R = pygame.Rect(x * T, y * T, w * T, h * T)
+        stripe = pygame.Surface(R.size, pygame.SRCALPHA)
+        for k in range(-R.h, R.w + R.h, 24):
+            pygame.draw.line(stripe, (*SAFETY, 200), (k, 0), (k + 10, 10), 6)
+            pygame.draw.line(stripe, (*SAFETY, 200), (k, R.h), (k + 10, R.h - 10), 6)
+        stripe.fill((0, 0, 0, 0), (0, 10, R.w, R.h - 20))
+        s.blit(stripe, R.topleft, special_flags=pygame.BLEND_ALPHA_SDL2)
+    # 4) 物件
+    for kind, px, py, pw, ph in props:
+        R = pygame.Rect(px * T, py * T, pw * T, ph * T)
+        sh = pygame.Surface(R.size, pygame.SRCALPHA)
+        if kind in ("barrel", "tree"):
+            pygame.draw.circle(sh, (0, 0, 0, 70), (R.w // 2, R.h // 2), min(R.w, R.h) // 2 - 2)
+        else:
+            pygame.draw.rect(sh, (0, 0, 0, 65), sh.get_rect().inflate(-4, -4), border_radius=6)
+        s.blit(sh, R.move(5, 6), special_flags=pygame.BLEND_ALPHA_SDL2)
+        horiz = R.w >= R.h
+        if kind == "truck":  # 車頭＋貨櫃車廂
+            b = R.inflate(-4, -6)
+            cab_w = (b.w if horiz else b.h) // 4
+            cab = pygame.Rect(b.x, b.y, cab_w, b.h) if horiz else pygame.Rect(b.x, b.y, b.w, cab_w)
+            box = pygame.Rect(b.x + cab_w + 3, b.y, b.w - cab_w - 3, b.h) if horiz else pygame.Rect(b.x, b.y + cab_w + 3, b.w, b.h - cab_w - 3)
+            pygame.draw.rect(s, (230, 230, 226), box, border_radius=3)
+            for k in range(6, (box.w if horiz else box.h), 9):
+                if horiz:
+                    pygame.draw.line(s, (196, 196, 192), (box.x + k, box.y + 2), (box.x + k, box.bottom - 2), 1)
+                else:
+                    pygame.draw.line(s, (196, 196, 192), (box.x + 2, box.y + k), (box.right - 2, box.y + k), 1)
+            pygame.draw.rect(s, (60, 110, 170), cab, border_radius=5)
+            win = cab.inflate(-8, -8)
+            pygame.draw.rect(s, (170, 210, 230), (win.x, win.y, 7, win.h) if horiz else (win.x, win.y, win.w, 7), border_radius=2)
+        elif kind == "forklift":
+            b = R.inflate(-8, -10)
+            pygame.draw.rect(s, (236, 184, 30), b, border_radius=5)
+            pygame.draw.rect(s, (60, 60, 60), (b.x + 6, b.y + 4, b.w // 2 - 6, b.h - 8), border_radius=3)
+            fork_x = b.right
+            pygame.draw.line(s, (90, 90, 96), (fork_x, b.y + 5), (fork_x + 8, b.y + 5), 3)
+            pygame.draw.line(s, (90, 90, 96), (fork_x, b.bottom - 5), (fork_x + 8, b.bottom - 5), 3)
+            for wx in (b.x + 4, b.right - 14):
+                pygame.draw.rect(s, (25, 25, 25), (wx, b.y - 3, 10, 4)); pygame.draw.rect(s, (25, 25, 25), (wx, b.bottom - 1, 10, 4))
+        elif kind == "container":  # 波浪鐵皮貨櫃
+            b = R.inflate(-4, -4)
+            col = [(170, 60, 50), (50, 100, 150), (60, 130, 80)][(px + py) % 3]
+            pygame.draw.rect(s, col, b)
+            dark = tuple(max(0, c - 35) for c in col)
+            for k in range(5, (b.w if horiz else b.h), 7):
+                if horiz:
+                    pygame.draw.line(s, dark, (b.x + k, b.y + 3), (b.x + k, b.bottom - 3), 2)
+                else:
+                    pygame.draw.line(s, dark, (b.x + 3, b.y + k), (b.right - 3, b.y + k), 2)
+            pygame.draw.rect(s, dark, b, 3)
+        elif kind == "dumpster":
+            b = R.inflate(-6, -8)
+            pygame.draw.rect(s, (46, 104, 70), b, border_radius=4)
+            pygame.draw.rect(s, (30, 76, 50), (b.x, b.y, b.w, b.h // 2), border_radius=4)
+            pygame.draw.line(s, (20, 50, 34), (b.x, b.centery), (b.right, b.centery), 2)
+            pygame.draw.rect(s, (200, 200, 190), (b.centerx - 8, b.bottom - 8, 16, 4))
+        elif kind == "sandbags":
+            b = R.inflate(-4, -10)
+            for k in range(4):
+                for row in range(2):
+                    rr = pygame.Rect(b.x + k * b.w // 4 + (6 if row else 0), b.y + row * b.h // 2, b.w // 4 + 2, b.h // 2 + 2)
+                    pygame.draw.ellipse(s, (184, 162, 112), rr.clip(b.inflate(4, 4)))
+                    pygame.draw.ellipse(s, (140, 120, 80), rr.clip(b.inflate(4, 4)), 1)
+        elif kind == "pallet":
+            b = R.inflate(-8, -8)
+            pygame.draw.rect(s, (112, 80, 48), b)
+            for k in range(4):
+                pygame.draw.rect(s, (168, 128, 82), (b.x, b.y + k * b.h // 4 + 1, b.w, b.h // 4 - 3))
+            crate = b.inflate(-8, -8)
+            pygame.draw.rect(s, (196, 170, 120), crate); pygame.draw.rect(s, (140, 116, 76), crate, 2)
+        elif kind == "tree":
+            c = R.center
+            for _ in range(9):
+                pygame.draw.circle(s, rnd.choice([GREEN, GREEN_D, GREEN_L]), (c[0] + rnd.randint(-10, 10), c[1] + rnd.randint(-10, 10)), rnd.randint(9, 14))
+            pygame.draw.circle(s, (80, 56, 34), c, 4)
+        elif kind == "barrel":  # 油桶
+            c = R.center
+            col = [(60, 90, 160), (170, 50, 40)][(px * 3 + py) % 2]
+            pygame.draw.circle(s, tuple(max(0, x - 30) for x in col), c, 16); pygame.draw.circle(s, col, c, 13)
+            pygame.draw.circle(s, tuple(max(0, x - 40) for x in col), c, 9, 2)
+            pygame.draw.circle(s, (200, 200, 200), (c[0] + 5, c[1] - 5), 3)
         else:  # crate
             b = R.inflate(-4, -4)
             pygame.draw.rect(s, (150, 104, 58), b); pygame.draw.rect(s, (96, 64, 34), b, 3)

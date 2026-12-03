@@ -4,7 +4,7 @@
 import pygame
 
 from config import (SW, SH, MW, MH, WEAPONS, PRIMARIES, DIFFS, MODE_NAMES, GAME_VERSION, PRICES,
-                    START_MONEY, WIN_ROUNDS)
+                    START_MONEY, WIN_ROUNDS, HALF_ROUNDS)
 from map_data import MAPS, MAP_ORDER, spawn_where
 from utils import team_col
 
@@ -39,7 +39,7 @@ class MenuMixin:
                       self.f_s, (170, 170, 170), (SW // 2, 330), "center")
         else:
             m = S.get("map", MAP_ORDER[0])
-            self.text(f"Sides swap every round: Defenders spawn {spawn_where(m, 'CT')}, Attackers spawn {spawn_where(m, 'T')}",
+            self.text(f"Sides swap after round {HALF_ROUNDS}: Defenders spawn {spawn_where(m, 'CT')}, Attackers spawn {spawn_where(m, 'T')}",
                       self.f_s, (170, 170, 170), (SW // 2, 287), "center")
 
         # ---- 地圖

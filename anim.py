@@ -347,10 +347,24 @@ class Animator:
                   1.0, max(0.01, ease_out_back(ot / 0.6)))
         (a, b), _ = self.scores(S, me)
         self.text(f"Final Score  {a} : {b}", self.f_l, (230, 230, 230), (SW / 2, 290), clamp((ot - 0.4) / 0.4))
+        # 數據表：擊殺、陣亡、造成傷害、平均每回合傷害（ADR）、承受傷害，數字從 0 跑上去
         k = ease_out_cubic((ot - 0.7) / 1.0)
+        rounds = max(1, S["round"])
+        cols = [("Player", SW / 2 - 260), ("Kills", SW / 2 - 140), ("Deaths", SW / 2 - 50), ("Damage", SW / 2 + 55),
+                ("ADR", SW / 2 + 160), ("Taken", SW / 2 + 260)]
+        ha = clamp((ot - 0.55) / 0.3)
+        for name, x in cols:
+            self.text(name, self.f_s, (160, 160, 170), (x, 345), ha)
         for i, uid in enumerate(S["humans"]):
-            kills, deaths = S["stats"][uid]
-            line = f"{S['names'][uid]}    Kills {round(kills * k)}   Deaths {round(deaths * k)}"
-            self.text(line, self.f_m, (210, 210, 215), (SW / 2, 360 + i * 42), clamp((ot - 0.6 - i * 0.15) / 0.3))
+            st = list(S["stats"][uid]) + [0, 0]
+            kills, deaths, dealt, taken = st[:4]
+            vals = [S["names"][uid], round(kills * k), round(deaths * k), round(dealt * k),
+                    round(dealt * k / rounds), round(taken * k)]
+            a = clamp((ot - 0.6 - i * 0.15) / 0.3)
+            for (name, x), v in zip(cols, vals):
+                col = (240, 240, 245) if name in ("Player", "Damage", "ADR") else (205, 205, 212)
+                self.text(str(v), self.f_m, col, (x, 380 + i * 42), a)
+        self.text(f"{rounds} rounds  ·  ADR = average damage per round", self.f_s, (150, 150, 160),
+                  (SW / 2, 380 + len(S["humans"]) * 42 + 4), clamp((ot - 1.0) / 0.4))
         hint = "Enter Play again · ESC Lobby" if is_host else "Waiting for the host to start a rematch…"
-        self.text(hint, self.f_m, (200, 200, 205), (SW / 2, 520), clamp((ot - 1.6) / 0.4) * (0.7 + 0.3 * math.sin(self.t * 3)))
+        self.text(hint, self.f_m, (200, 200, 205), (SW / 2, 540), clamp((ot - 1.6) / 0.4) * (0.7 + 0.3 * math.sin(self.t * 3)))

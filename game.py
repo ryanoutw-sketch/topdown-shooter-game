@@ -37,7 +37,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
 
     def reset_match(self):
         self.score = [0, 0]          # 合作: [CT, NPC]；對戰: [P1, P2]
-        self.stats = [[0, 0], [0, 0]]  # 每位玩家 [擊殺, 陣亡]
+        self.stats = [[0, 0, 0, 0], [0, 0, 0, 0]]  # 每位玩家 [擊殺, 陣亡, 造成傷害, 承受傷害]
         self.round = 0
         self.picks = {}
         self.units, self.nades, self.smokes, self.fires, self.feed = [], [], [], [], []
@@ -212,6 +212,11 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             dmg *= COOP_BOT["dmg"]
         dmg = self.armor_hit(v, dmg)
         self.track_damage(v, dmg, attacker)
+        real = min(dmg, max(0.0, v.hp))  # 實際扣掉的血（像 CS 一樣，超過剩餘血量的不算）
+        if attacker and not attacker.bot and attacker.team != v.team:
+            self.stats[attacker.uid][2] += real
+        if not v.bot:
+            self.stats[v.uid][3] += real
         v.hp -= dmg
         v.since_hit = 0.0
         if not v.bot:
@@ -494,7 +499,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             "st": self.state, "mode": self.mode, "diff": self.diff, "round": self.round, "map": self.map_id, "ver": GAME_VERSION,
             "timer": round(self.timer, 2), "score": self.score, "rw": self.rw, "reason": self.reason,
             "freeze": round(self.freeze, 3), "slow": round(self.slow, 3), "end_t": round(self.end_t, 3),
-            "humans": self.humans, "picks": list(self.picks), "stats": self.stats, "names": self.names,
+            "humans": self.humans, "picks": list(self.picks), "stats": [[round(x) for x in st] for st in self.stats], "names": self.names,
             "side": [self.human_team(0, nxt), self.human_team(1, nxt)], "conn": connected, "notice": self.notice,
             "u": [u.ser() for u in self.units],
             "eco": self.economy_snapshot(), "half": HALF_ROUNDS,

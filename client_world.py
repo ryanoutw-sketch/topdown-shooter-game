@@ -12,7 +12,7 @@ from map_data import DEFAULT_MAP
 class VUnit:
     def __init__(self, a):
         (self.uid, self.name, self.team, bot, self.x, self.y, self.angle, self.hp, alive, self.primary, self.slot,
-         self.mag, self.res, self.rl, he, sm, mo, self.moving, self.recoil, self.regen, fl, self.flash, self.pistol, self.armor) = a
+         self.mag, self.res, self.rl, he, sm, mo, self.moving, self.recoil, self.regen, fl, self.flash, self.pistol, self.armor, self.cook) = a
         self.primary = self.primary or None
         self.bot, self.alive = bool(bot), bool(alive)
         self.nades = {"he": he, "smoke": sm, "molotov": mo, "flash": fl}

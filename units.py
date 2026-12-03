@@ -22,6 +22,7 @@ class Unit:
         self.res = {k: WEAPONS[w]["res"] for k, w in self.guns.items()}
         self.nades = {"he": 1, "smoke": 1, "molotov": 1, "flash": 1}
         self.flash = 0.0  # 被閃光彈致盲的剩餘秒數
+        self.cook = None  # 正在預熱的投擲物已經倒數幾秒（None = 沒在預熱）
         self.slot, self.last_slot = ("primary" if primary else "pistol"), "pistol"
         self.cd = self.reload_t = self.recoil = self.moving = 0.0
         self.since_hit = 99.0
@@ -54,7 +55,8 @@ class Unit:
                 self.nades["he"], self.nades["smoke"], self.nades["molotov"],
                 round(self.moving, 2), round(self.recoil, 3),
                 int(not self.bot and self.since_hit > REGEN_DELAY and self.hp < 100),
-                self.nades["flash"], round(self.flash, 2), self.guns["pistol"], int(self.armor)]
+                self.nades["flash"], round(self.flash, 2), self.guns["pistol"], int(self.armor),
+                -1 if self.cook is None else round(self.cook, 2)]
 
 
 class Nade:

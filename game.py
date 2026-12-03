@@ -9,7 +9,7 @@ import random
 from bots import BotMixin
 from economy import EconomyMixin
 from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, HALF_ROUNDS, BOT_NAMES, NADES, SLOTS,
-                    WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME)
+                    WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, HE_FUSE, COOK_NADES, NADE_DECEL, NADE_BOUNCE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME)
 from grid import MapGrid, Smoke, Fire
 from map_data import MAPS
 from units import Unit, Nade
@@ -228,6 +228,9 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         if v.hp <= 0:
             v.hp = 0
             v.alive = False
+            if v.cook is not None and v.slot in COOK_NADES:  # 手上正在預熱的投擲物掉在地上，照樣會爆
+                self.throw(v, v.slot, v.x, v.y, age=v.cook, drop=True)
+                v.cook = None
             self.feed = (self.feed + [[attacker.name, attacker.team, wname, v.name, v.team, 5.0]])[-5:]
             self.ev("death", round(v.x), round(v.y))
             if not v.bot:
@@ -237,37 +240,43 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             self.kill_rewards(v, attacker, wname)
 
     # ---------------- 投擲物
-    def throw(self, u, kind, tx, ty):
+    def throw(self, u, kind, tx, ty, age=0.0, drop=False):
+        """丟出投擲物，會剛好停在 (tx, ty)。age = 已經預熱的秒數；drop = 直接掉在腳邊（在手上爆開、陣亡掉落）。"""
         if u.nades.get(kind, 0) <= 0:
             return
         u.nades[kind] -= 1
-        d = min(650, max(60, math.hypot(tx - u.x, ty - u.y)))
-        v = math.sqrt(2 * 500 * d)
-        a = math.atan2(ty - u.y, tx - u.x)
-        self.nades.append(Nade(kind, u.x + math.cos(a) * (R + 4), u.y + math.sin(a) * (R + 4),
-                               math.cos(a) * v, math.sin(a) * v, u))
-        self.ev("snd", "throw", round(u.x), round(u.y))
+        if drop:
+            n = Nade(kind, u.x, u.y, 0.0, 0.0, u)
+        else:
+            d = min(650, max(60, math.hypot(tx - u.x, ty - u.y)))
+            v = math.sqrt(2 * NADE_DECEL.get(kind, 500) * d)
+            a = math.atan2(ty - u.y, tx - u.x)
+            n = Nade(kind, u.x + math.cos(a) * (R + 4), u.y + math.sin(a) * (R + 4), math.cos(a) * v, math.sin(a) * v, u)
+            self.ev("snd", "throw", round(u.x), round(u.y))
+        n.age = age
+        self.nades.append(n)
 
     def update_nades(self, dt):
         for n in self.nades:
             n.age += dt
             sp = math.hypot(n.vx, n.vy)
             if sp > 0:
-                ns = max(0.0, sp - 500 * dt)
+                ns = max(0.0, sp - NADE_DECEL.get(n.kind, 500) * dt)
                 n.vx, n.vy = n.vx * ns / sp, n.vy * ns / sp
+            bounce = NADE_BOUNCE.get(n.kind, 0.45)
             nx = n.x + n.vx * dt
             if self.solid(nx, n.y):
-                n.vx *= -0.45
+                n.vx *= -bounce
             else:
                 n.x = nx
             ny = n.y + n.vy * dt
             if self.solid(n.x, ny):
-                n.vy *= -0.45
+                n.vy *= -bounce
             else:
                 n.y = ny
             sp = math.hypot(n.vx, n.vy)
             x, y = round(n.x), round(n.y)
-            if n.kind == "he" and n.age > 1.6:
+            if n.kind == "he" and n.age > HE_FUSE:
                 self.explode(n)
             elif n.kind == "flash" and n.age > FLASH_FUSE:
                 self.flashbang(n)
@@ -354,6 +363,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             return
         if slot not in NADES and slot not in u.guns:
             return
+        u.cook = None  # 換武器：取消預熱，投擲物放回去
         u.last_slot, u.slot = u.slot, slot
         u.reload_t = 0
         u.cd = max(u.cd, 0.3)
@@ -398,18 +408,35 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             self.move_unit(p, dx / n * speed * dt, dy / n * speed * dt)
         p.moving += (target - p.moving) * min(1.0, dt * 10)
 
-        if p.slot in NADES:
+        if p.slot in COOK_NADES:  # 閃光彈、HE：按下拉環開始倒數，放開才丟
+            fuse = FLASH_FUSE if p.slot == "flash" else HE_FUSE
+            if p.cook is None:
+                if inp.get("click") and p.cd <= 0 and p.nades[p.slot] > 0:
+                    p.cook = 0.0
+                    self.ev("snd", "click", round(p.x), round(p.y))
+            else:
+                p.cook += dt
+                if p.cook >= fuse - 0.02:  # 按太久：在手上爆開
+                    self.throw(p, p.slot, p.x, p.y, age=fuse, drop=True)
+                    self.after_throw(p)
+                elif not inp.get("held"):
+                    self.throw(p, p.slot, mx, my, age=p.cook)
+                    self.after_throw(p)
+        elif p.slot in NADES:
             if inp.get("click") and p.cd <= 0:
-                kind = p.slot
-                self.throw(p, kind, mx, my)
-                if p.nades[kind] <= 0:
-                    p.slot = "primary" if "primary" in p.guns else "pistol"
-                p.cd = 0.5
+                self.throw(p, p.slot, mx, my)
+                self.after_throw(p)
         else:
             w = p.weapon
             if (w["auto"] and inp.get("held")) or inp.get("click"):
                 self.try_fire(p)
 
+
+    def after_throw(self, p):
+        p.cook = None
+        if p.nades[p.slot] <= 0:
+            p.slot = "primary" if "primary" in p.guns else "pistol"
+        p.cd = 0.5
 
     def separate(self):
         alive = [u for u in self.units if u.alive]

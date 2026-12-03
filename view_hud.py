@@ -5,7 +5,8 @@ import math
 
 import pygame
 
-from config import SW, SH, MW, MH, TILE, ZOOM, WIN_ROUNDS, WEAPONS, SLOTS, NADES, NADE_NAMES, TEAM_NAMES, STEP_COLOR
+from config import (SW, SH, MW, MH, TILE, ZOOM, WIN_ROUNDS, WEAPONS, SLOTS, NADES, NADE_NAMES, TEAM_NAMES, STEP_COLOR,
+                    COOK_NADES, FLASH_FUSE, HE_FUSE)
 from utils import team_col, text_surface
 
 
@@ -151,6 +152,15 @@ class HudMixin:
             pygame.draw.circle(s, col, (mx, my), 1)
         else:
             pygame.draw.circle(s, (255, 255, 255), (mx, my), 4, 1)
+            if p.cook is not None and p.cook >= 0 and p.slot in COOK_NADES:  # 預熱倒數環：剩越少越紅
+                fuse = FLASH_FUSE if p.slot == "flash" else HE_FUSE
+                left = max(0.0, 1 - p.cook / fuse)
+                col = (255, int(255 * min(1, left * 1.6)), int(255 * max(0, left * 2 - 1)))
+                box = pygame.Rect(mx - 18, my - 18, 36, 36)
+                pygame.draw.circle(s, (0, 0, 0), (mx, my), 18, 5)
+                if left > 0.01:
+                    pygame.draw.arc(s, col, box, math.pi / 2, math.pi / 2 + 2 * math.pi * left, 4)
+                self.text(f"{fuse - p.cook:.1f}s", self.f_s, col, (mx, my + 32), "center", max_w=80)
         if fx.hitmark > 0:
             for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
                 pygame.draw.line(s, (255, 255, 255), (mx + dx * 6, my + dy * 6), (mx + dx * 13, my + dy * 13), 2)

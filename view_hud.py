@@ -7,7 +7,7 @@ import pygame
 
 from config import (SW, SH, MW, MH, TILE, ZOOM, WIN_ROUNDS, WEAPONS, SLOTS, NADES, NADE_NAMES, TEAM_NAMES, STEP_COLOR,
                     COOK_NADES, FLASH_FUSE, HE_FUSE, PICKUP_R)
-from utils import team_col, text_surface
+from utils import team_col, text_surface, my_side
 
 
 class HudMixin:
@@ -43,10 +43,8 @@ class HudMixin:
                 pygame.draw.circle(s, col, (12 + u.x * k, 12 + u.y * k), 4 if u.uid == me or not u.bot else 3)
 
         # 比分（左邊永遠是自己這邊）
-        if S["mode"] == "coop":
-            mine, theirs = S["score"][0], S["score"][1]
-        else:
-            mine, theirs = S["score"][me], S["score"][1 - me]
+        mi = my_side(S, me)
+        mine, theirs = S["score"][mi], S["score"][1 - mi]
         tm = max(0, int(S["timer"]))
         bx = SW // 2
         pygame.draw.rect(s, (20, 20, 25), (bx - 130, 8, 260, 52), border_radius=8)

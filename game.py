@@ -20,8 +20,10 @@ class Game(EconomyMixin, BotMixin, MapGrid):
     def __init__(self):
         super().__init__()
         self.mode, self.diff = "coop", 2
-        self.names = ["P1", "P2"]
+        self.names = ["P1", "P2", "P3", "P4"]
         self.humans = [0]
+        self.pteam = {0: 0}   # 2v2 在大廳選的隊伍：uid → 0（A 隊）/ 1（B 隊）
+        self.roster = {}      # 2v2 比賽中的四個位置：uid → {"team": 0/1, "bot": 是否由 NPC 控制}
         self.state = "lobby"
         self.notice = ""
         self.reset_match()
@@ -36,8 +38,9 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         return d
 
     def reset_match(self):
-        self.score = [0, 0]          # 合作: [CT, NPC]；對戰: [P1, P2]
-        self.stats = [[0, 0, 0, 0], [0, 0, 0, 0]]  # 每位玩家 [擊殺, 陣亡, 造成傷害, 承受傷害]
+        self.score = [0, 0]          # 合作: [CT, NPC]；對戰: [P1, P2]；2v2: [A 隊, B 隊]
+        self.stats = [[0, 0, 0, 0] for _ in range(4)]  # 每位玩家 [擊殺, 陣亡, 造成傷害, 承受傷害]
+        self.ct_team = 0             # 2v2：這回合哪一隊是防守方
         self.round = 0
         self.picks = {}
         self.units, self.nades, self.smokes, self.fires, self.feed = [], [], [], [], []
@@ -52,7 +55,53 @@ class Game(EconomyMixin, BotMixin, MapGrid):
     def begin_match(self):
         self.reset_match()
         self.notice = ""
+        if self.mode == "team":
+            self.build_roster()
         self.state = "buy"
+
+    # ---------------- 2v2
+    def build_roster(self):
+        """2v2 開打時決定四個位置：玩家照自己選的隊伍，人不夠的隊伍用空著的編號補 NPC。"""
+        self.roster = {}
+        free = [u for u in range(4) if u not in self.humans]
+        bot_names = random.sample(BOT_NAMES, len(BOT_NAMES))
+        for t in (0, 1):
+            members = [h for h in sorted(self.humans) if self.pteam.get(h, h % 2) == t][:2]
+            for h in members:
+                self.roster[h] = {"team": t, "bot": False}
+            while sum(1 for r in self.roster.values() if r["team"] == t) < 2 and free:
+                uid = free.pop(0)
+                self.roster[uid] = {"team": t, "bot": True}
+                self.names[uid] = "BOT " + bot_names.pop()
+
+    def choose_team(self, uid, t):
+        """大廳選隊（每隊最多 2 人）。"""
+        if t in (0, 1) and sum(1 for h in self.humans if h != uid and self.pteam.get(h) == t) < 2:
+            self.pteam[uid] = t
+
+    def default_team(self, uid):
+        """新加入的玩家自動排到人少的那隊。"""
+        a = sum(1 for h in self.humans if h != uid and self.pteam.get(h) == 0)
+        b = sum(1 for h in self.humans if h != uid and self.pteam.get(h) == 1)
+        self.pteam[uid] = 0 if a <= b else 1
+
+    def claim_slot(self, uid, name):
+        """斷線的人重新連回來（或新玩家補進 NPC 的位置）：接回那個位置。"""
+        self.names[uid] = name
+        r = self.roster.get(uid)
+        if self.mode == "team" and self.state != "lobby" and r and r["bot"]:
+            r["bot"] = False
+            for u in self.units:
+                if u.uid == uid:
+                    u.bot, u.name = False, name
+
+    def participants(self):
+        """這場比賽有角色的編號。"""
+        if self.mode == "team":
+            return sorted(self.roster)
+        if self.mode == "pvp":
+            return [h for h in sorted(self.humans) if h in (0, 1)]
+        return sorted(self.humans)
 
     def set_map(self, map_id):
         """換地圖（只在大廳時呼叫）。"""
@@ -69,7 +118,16 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         if self.mode == "coop":
             return "CT"
         first_half = rnd <= HALF_ROUNDS
+        if self.mode == "team":  # A 隊上半場防守，下半場交換
+            t = self.roster.get(uid, {}).get("team", self.pteam.get(uid, uid % 2))
+            return "CT" if (t == 0) == first_half else "T"
         return "CT" if (uid == 0) == first_half else "T"
+
+    def team_of(self, uid):
+        """2v2 的隊伍（0 = A、1 = B）；其他模式回傳 None。"""
+        if self.mode != "team":
+            return None
+        return self.roster.get(uid, {}).get("team", self.pteam.get(uid, uid % 2))
 
     def ev(self, *a):
         self.events.append(list(a))
@@ -79,12 +137,16 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         self.round += 1
         self.units = []
         self.ground = []  # 地上的槍
-        used = {"CT": 0, "T": 0}
-        for uid in sorted(self.humans):
+        used = {"CT": [], "T": []}
+        self.ct_team = 0 if self.round <= HALF_ROUNDS else 1
+        for uid in self.participants():
             team = self.human_team(uid, self.round)
-            spot = self.mp["ct_spots" if team == "CT" else "t_spots"][used[team]]
-            used[team] += 1
-            self.units.append(self.spawn_human(uid, *tile_center(spot), team))
+            x, y = self.spawn_spot(team, used[team])
+            used[team].append((x, y))
+            if self.mode == "team" and self.roster[uid]["bot"]:
+                self.units.append(self.spawn_team_bot(uid, x, y, team))
+            else:
+                self.units.append(self.spawn_human(uid, x, y, team))
         if self.mode == "coop":
             n = min(len(BOT_NAMES), self.D["bots"] + 2 * (len(self.humans) - 1))
             spots = random.sample(self.free_tiles(self.mp["t_spawn"]), n)
@@ -104,11 +166,38 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         self.freeze = FREEZE_TIME
         self.state = "live"
 
+    def spawn_spot(self, team, taken):
+        """出生位置：先用地圖設定的兩個，不夠再從出生區挑離其他人遠一點的空地。"""
+        spots = [tile_center(s) for s in self.mp["ct_spots" if team == "CT" else "t_spots"]]
+        for p in spots:
+            if p not in taken:
+                return p
+        cands = [tile_center(t) for t in self.free_tiles(self.mp["ct_spawn" if team == "CT" else "t_spawn"])]
+        random.shuffle(cands)
+        return max(cands[:40], key=lambda p: min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in taken + spots))
+
+    def spawn_team_bot(self, uid, x, y, team):
+        """2v2 補位（或接手斷線玩家）的 NPC：用自己的錢買裝備；進攻方照路線走，防守方去守一個包點。"""
+        self.bot_buy(uid)
+        kit = self.kit[uid]
+        b = self.spawn_human(uid, x, y, team)
+        b.bot = True
+        if not kit["primary"]:
+            b.slot = "pistol"
+        routes = self.mp["routes"]
+        r = random.choice(routes)
+        if team == "T":
+            b.route = [tile_center(w) for w in r]
+        else:
+            b.route, b.hold = [tile_center(r[-1])], True  # 走到一個包點附近守著
+        b.nade_cd = random.uniform(5, 20)
+        return b
+
     def end_round(self, rw, reason):
         if self.mode == "coop":
             self.score[0 if rw else 1] += 1
         elif rw >= 0:
-            self.score[rw] += 1
+            self.score[rw] += 1  # 對戰：贏的玩家；2v2：贏的隊伍
         self.rw, self.reason = rw, reason
         self.round_end_rewards(rw)
         self.state = "end"
@@ -125,6 +214,15 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                 self.end_round(True, "All attackers eliminated")
             elif self.timer <= 0:
                 self.end_round(True, "Time's up — Defenders held")
+        elif self.mode == "team":  # 2v2：整隊全滅才算輸，時間到防守方贏
+            ct = sum(1 for u in self.units if u.alive and u.team == "CT")
+            t = sum(1 for u in self.units if u.alive and u.team == "T")
+            if t == 0:
+                self.end_round(self.ct_team, "Attackers eliminated")
+            elif ct == 0:
+                self.end_round(1 - self.ct_team, "Defenders eliminated")
+            elif self.timer <= 0:
+                self.end_round(self.ct_team, "Time's up — Defenders held")
         else:
             if len(alive_h) == 1:
                 self.end_round(alive_h[0].uid, "Opponent eliminated")
@@ -137,6 +235,14 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         if uid in self.humans:
             self.humans.remove(uid)
         self.picks.pop(uid, None)
+        if self.mode == "team" and self.state != "lobby" and uid in self.roster:  # 2v2：NPC 接手（錢、裝備、數據沿用）
+            self.roster[uid]["bot"] = True
+            self.names[uid] = "BOT " + self.names[uid].replace("BOT ", "")
+            for u in self.units:
+                if u.uid == uid:
+                    u.bot, u.name = True, self.names[uid]
+                    u.route, u.path = [], []
+            return
         for u in self.units:
             if u.uid == uid and u.alive:
                 u.alive, u.hp = False, 0
@@ -167,10 +273,9 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         u.recoil = min(0.18, u.recoil + w["recoil"])
         L = R + w["length"]
         self.ev("shot", round(u.x + math.cos(u.angle) * L), round(u.y + math.sin(u.angle) * L), w["snd"])
-        if not u.bot:
-            for b in self.units:
-                if b.bot and b.alive and math.hypot(b.x - u.x, b.y - u.y) < 1100:
-                    b.heard = (u.x, u.y)
+        for b in self.units:  # 附近的敵方 NPC 聽到槍聲會過來
+            if b.bot and b.alive and b.team != u.team and math.hypot(b.x - u.x, b.y - u.y) < 1100:
+                b.heard = (u.x, u.y)
         if u.mag[u.slot] == 0:
             self.start_reload(u)
         return True
@@ -187,7 +292,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             t += 5
         best, best_t = None, t
         for o in self.units:
-            if not o.alive or o.team == u.team:
+            if not o.alive or o is u or (o.team == u.team and self.mode != "team"):  # 2v2 開誤傷
                 continue
             fx, fy = o.x - u.x, o.y - u.y
             proj = fx * dx + fy * dy
@@ -215,9 +320,9 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         dmg = self.armor_hit(v, dmg)
         self.track_damage(v, dmg, attacker)
         real = min(dmg, max(0.0, v.hp))  # 實際扣掉的血（像 CS 一樣，超過剩餘血量的不算）
-        if attacker and not attacker.bot and attacker.team != v.team:
+        if attacker and attacker.uid < 4 and attacker.team != v.team:  # 編號 0–3 是玩家（含 2v2 補位 NPC）
             self.stats[attacker.uid][2] += real
-        if not v.bot:
+        if v.uid < 4:
             self.stats[v.uid][3] += real
         v.hp -= dmg
         v.since_hit = 0.0
@@ -225,7 +330,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             self.ev("hurt", v.uid, round(dmg, 1))
         if marker and attacker and not attacker.bot and attacker is not v and attacker.team != v.team:
             self.ev("hm", attacker.uid)
-        if v.bot and attacker and not attacker.bot:
+        if v.bot and attacker and attacker.team != v.team:
             v.last_known = (attacker.x, attacker.y)
         if v.hp <= 0:
             v.hp = 0
@@ -239,9 +344,9 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                 self.drop_gun(v, "pistol")
             self.feed = (self.feed + [[attacker.name, attacker.team, wname, v.name, v.team, 5.0]])[-5:]
             self.ev("death", round(v.x), round(v.y))
-            if not v.bot:
+            if v.uid < 4:
                 self.stats[v.uid][1] += 1
-            if not attacker.bot and attacker.team != v.team:
+            if attacker.uid < 4 and attacker.team != v.team:
                 self.stats[attacker.uid][0] += 1
             self.kill_rewards(v, attacker, wname)
 
@@ -528,7 +633,8 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                         self.sell(uid, c[1])
                 if inp.get("pick") == "ready":
                     self.picks[uid] = True
-            if self.humans and all(h in self.picks for h in self.humans):
+            need = [h for h in self.participants() if h in self.humans]  # 有角色的真人都準備好才開始
+            if need and all(h in self.picks for h in need):
                 self.start_round()
             return
         if self.state not in ("live", "end"):
@@ -604,7 +710,10 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             "timer": round(self.timer, 2), "score": self.score, "rw": self.rw, "reason": self.reason,
             "freeze": round(self.freeze, 3), "slow": round(self.slow, 3), "end_t": round(self.end_t, 3),
             "humans": self.humans, "picks": list(self.picks), "stats": [[round(x) for x in st] for st in self.stats], "names": self.names,
-            "side": [self.human_team(0, nxt), self.human_team(1, nxt)], "conn": connected, "notice": self.notice,
+            "side": [self.human_team(u, nxt) for u in range(4)], "conn": connected, "notice": self.notice,
+            "teams": [self.team_of(u) if self.mode == "team" else None for u in range(4)],
+            "pteam": [self.pteam.get(u) for u in range(4)],
+            "roster": {str(k): v for k, v in self.roster.items()} if self.mode == "team" else {},
             "u": [u.ser() for u in self.units],
             "eco": self.economy_snapshot(), "half": HALF_ROUNDS,
             "gw": [[g.id, g.key, round(g.x), round(g.y)] for g in getattr(self, "ground", [])],

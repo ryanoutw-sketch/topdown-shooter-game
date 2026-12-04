@@ -75,3 +75,20 @@ def view_r(u):
     """角色目前的視野半徑（u 需要有 weapon 與 primary）。"""
     w = u.weapon or WEAPONS[u.primary or "pistol"]
     return w["view"]
+
+
+def my_side(S, me):
+    """比分裡「自己這邊」的位置：合作 = 0；1v1 = 自己的編號；2v2 = 自己的隊伍。"""
+    if S.get("mode") == "coop":
+        return 0
+    if S.get("mode") == "team":
+        t = (S.get("teams") or [None] * 4)[me] if me < 4 else None
+        return t if t is not None else 0
+    return me if me in (0, 1) else 0
+
+
+def my_side_won(S, me):
+    rw = S.get("rw")
+    if S.get("mode") == "coop":
+        return bool(rw)
+    return rw is not None and rw >= 0 and rw == my_side(S, me)

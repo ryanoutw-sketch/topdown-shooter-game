@@ -6,8 +6,9 @@
 加入:  py topdown_shooter.py --join 192.168.50.112      （可加 --name 阿華）
 
 模式（主機在大廳選，M 切換）:
-  合作：兩人都是防守方，一起對抗 NPC 進攻方（主機可以不等玩家 2，直接單人開打）
-  對戰：1v1，每回合交換攻守
+  合作：玩家都是防守方，一起對抗 NPC 進攻方（主機可以不等其他人，直接單人開打）
+  對戰：1v1，半場交換攻守
+  2v2：最多 4 人（主機＋3 人加入），在大廳按 T 或點隊伍選隊，空位由 NPC 補上；開誤傷
   地圖（主機在大廳按 G 切換）：Dunes 沙漠圖、Old Town 小鎮圖
 
 操作:
@@ -42,8 +43,8 @@ def run_host(port, name):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("0.0.0.0", port))
-    srv.listen(1)
-    holder = {"net": None}
+    srv.listen(4)
+    clients = {}  # 編號 1–3 → 連線（最多 3 個人加入，加上主機共 4 人）
 
     def accept_loop():
         while True:
@@ -51,14 +52,16 @@ def run_host(port, name):
                 conn, _ = srv.accept()
             except OSError:
                 return
-            cur = holder["net"]
-            if cur and cur.alive:
+            free = [u for u in (1, 2, 3) if not (clients.get(u) and clients[u].alive)]
+            if not free:  # 已經 4 個人了
                 conn.close()
                 continue
-            holder["net"] = Net(conn)
+            net = Net(conn)
+            net.send({"t": "welcome", "uid": free[0]})  # 告訴加入者自己是幾號
+            clients[free[0]] = net
 
     threading.Thread(target=accept_loop, daemon=True).start()
-    remote = {}  # 玩家 2 最後的持續性輸入（按鍵、滑鼠位置）
+    remote = {}  # 每位加入者最後的持續性輸入（按鍵、滑鼠位置）
 
     while True:
         dt = min(clock.tick(FPS) / 1000, 0.05)
@@ -70,39 +73,56 @@ def run_host(port, name):
             keys_down, clicked = [], False
         mouse = pygame.mouse.get_pos()
 
-        # ---- 連線狀態
-        net = holder["net"]
-        connected = bool(net and net.alive)
-        if connected and 1 not in game.humans:
-            game.humans.append(1)
-            game.names[1] = "P2"
-            game.notice = ""
-            remote = {}
-        if not connected and 1 in game.humans:
-            game.drop_player(1)
-            if game.mode == "pvp" and game.state != "lobby":
-                game.to_lobby("Player 2 disconnected")
-            else:
-                game.notice = "Player 2 disconnected"
-        r_inp = None
-        if connected:
+        # ---- 連線狀態（每位加入者各自處理）
+        inputs = {0: None}
+        for uid in (1, 2, 3):
+            net = clients.get(uid)
+            connected = bool(net and net.alive)
+            if connected and uid not in game.humans:  # 新加入（或斷線後重新連回來）
+                game.humans.append(uid)
+                game.names[uid] = f"P{uid + 1}"
+                if game.state == "lobby" or uid not in game.roster:
+                    game.default_team(uid)
+                game.claim_slot(uid, game.names[uid])
+                game.notice = ""
+                remote[uid] = {}
+            if not connected and uid in game.humans:
+                name = game.names[uid]
+                game.drop_player(uid)
+                clients.pop(uid, None)
+                if game.mode == "pvp" and uid == 1 and game.state != "lobby":
+                    game.to_lobby("Player 2 disconnected")
+                elif game.mode == "team" and game.state != "lobby":
+                    game.notice = f"{name} disconnected — a bot takes over"
+                else:
+                    game.notice = f"{name} disconnected"
+            if not connected:
+                continue
             got, agg = False, {"click": False, "cmds": []}
+            rem = remote.setdefault(uid, {})
             for m in net.drain():
                 if m.get("t") == "hello":
-                    game.names[1] = str(m.get("name") or "P2")[:12]
+                    game.claim_slot(uid, str(m.get("name") or f"P{uid + 1}")[:12])
                     if m.get("ver") != GAME_VERSION:  # 加入者的版本跟主機不同
-                        game.notice = (f"Player 2 is running a different version ({m.get('ver') or 'older'}). "
-                                       f"Use the same branch and git pull on both computers.")
+                        game.notice = (f"{game.names[uid]} is running a different version ({m.get('ver') or 'older'}). "
+                                       f"Use the same branch and git pull on every computer.")
                 elif m.get("t") == "in":
                     got = True
                     for key in ("w", "a", "s", "d", "sh", "mx", "my", "held", "px", "py", "rnd"):
                         if key in m:
-                            remote[key] = m[key]
+                            rem[key] = m[key]
                     agg["click"] = agg["click"] or bool(m.get("click"))
                     agg["cmds"] += m.get("cmds", [])
                     if m.get("pick"):
                         agg["pick"] = m["pick"]
-            r_inp = dict(remote, **agg) if (got or remote) else None
+            inputs[uid] = dict(rem, **agg) if (got or rem) else None
+            if game.state == "lobby" and inputs[uid]:  # 加入者在大廳選隊
+                for c in inputs[uid]["cmds"]:
+                    if c[0] == "team":
+                        game.choose_team(uid, c[1])
+                    elif c[0] == "team_toggle":
+                        game.choose_team(uid, 1 - game.pteam.get(uid, 0))
+        any_conn = any(c and c.alive for c in clients.values())
 
         # ---- 主機自己的大廳 / 結算操作
         st = game.state
@@ -114,8 +134,10 @@ def run_host(port, name):
         elif st == "lobby":
             acts = [a for r, a in ui.rects if clicked and r.collidepoint(mouse)]
             for key in keys_down:
-                if key == pygame.K_m:
-                    acts.append(("mode", "pvp" if game.mode == "coop" else "coop"))
+                if key == pygame.K_m:  # 合作 → 1v1 → 2v2
+                    acts.append(("mode", {"coop": "pvp", "pvp": "team", "team": "coop"}[game.mode]))
+                elif key == pygame.K_t:
+                    acts.append(("team", 1 - game.pteam.get(0, 0)))
                 elif key in (pygame.K_1, pygame.K_2, pygame.K_3):
                     acts.append(("diff", key - pygame.K_0))
                 elif key == pygame.K_g:  # 切換地圖
@@ -129,26 +151,32 @@ def run_host(port, name):
                     game.diff = val
                 elif kind == "map":
                     game.set_map(val)
+                elif kind == "team":
+                    game.choose_team(0, val)
                 elif kind == "start":
-                    if game.mode == "pvp" and not connected:
+                    if game.mode == "pvp" and 1 not in game.humans:
                         game.notice = "Versus mode needs Player 2 to connect"
+                    elif game.mode == "team" and len(game.humans) < 2:
+                        game.notice = "2v2 needs at least 2 players (empty spots are filled with bots)"
                     else:
                         game.begin_match()
         elif st == "over" and any(k in (pygame.K_RETURN, pygame.K_KP_ENTER) for k in keys_down):
             game.begin_match()
 
         # ---- 模擬 + 廣播
-        local = ui.make_input(keys_down, clicked, wheel, mouse)
-        game.update(dt, {0: local, 1: r_inp})
-        snap = game.snapshot(connected)
-        if connected:
-            net.send(snap)
+        inputs[0] = ui.make_input(keys_down, clicked, wheel, mouse)
+        game.update(dt, inputs)
+        snap = game.snapshot(any_conn)
+        for net in list(clients.values()):
+            if net and net.alive:
+                net.send(snap)
         ui.feed([snap])
         ui.draw(dt, mouse, True, ip, port)
         pygame.display.flip()
 
-    if holder["net"]:
-        holder["net"].close()
+    for net in list(clients.values()):
+        if net:
+            net.close()
     srv.close()
     pygame.quit()
 
@@ -178,7 +206,11 @@ def run_client(host, port, name):
             ui.view.message(["Disconnected from host", "Press ESC to quit"])
             pygame.display.flip()
             continue
-        ui.feed(net.drain())
+        msgs = net.drain()
+        for m in msgs:
+            if m.get("t") == "welcome":  # 主機分配的編號（P2–P4）
+                ui.me = m["uid"]
+        ui.feed([m for m in msgs if "st" in m])
         inp = ui.make_input(keys_down, clicked, wheel, mouse, dt)
         ui.draw(dt, mouse, False)
         inp["t"] = "in"
@@ -190,7 +222,7 @@ def run_client(host, port, name):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="2D Top Down Shooting Game — 2-player online")
+    ap = argparse.ArgumentParser(description="2D Top Down Shooting Game — online (up to 4 players)")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--host", action="store_true", help="host a game")
     g.add_argument("--join", metavar="IP", help="IP address of the host to join")

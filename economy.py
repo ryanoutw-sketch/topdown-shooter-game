@@ -2,6 +2,8 @@
 經濟系統（主機端）：金錢、買槍／退款、擊殺與勝敗獎金、連敗補償、助攻、誤傷懲罰、
 存活保留裝備、半場換邊重設。所有金額都在 config.py 的「經濟」區塊。
 """
+import random
+
 from config import (WEAPONS, NADES, NADE_NAMES, PRIMARIES, START_MONEY, MAX_MONEY, PRICES, KILL_REWARD,
                     COOP_KILL_SCALE, WIN_REWARD, COOP_WIN_REWARD, LOSS_BONUS, ASSIST_REWARD, ASSIST_DMG,
                     TEAM_DMG_PENALTY, TEAMKILL_PENALTY, ARMOR_ABSORB, ARMOR_WEAR, HALF_ROUNDS)
@@ -19,7 +21,7 @@ def default_kit():
 
 class EconomyMixin:
     def reset_economy(self):
-        uids = (0, 1)
+        uids = (0, 1, 2, 3)  # 最多 4 位玩家（2v2 的補位 NPC 也用這些編號，一樣有錢）
         self.money = {u: START_MONEY for u in uids}
         self.loss = {u: 0 for u in uids}        # 連敗次數（決定連敗補償）
         self.kit = {u: default_kit() for u in uids}
@@ -105,18 +107,18 @@ class EconomyMixin:
         return dmg * (1 - ARMOR_ABSORB)
 
     def track_damage(self, v, dmg, a):
-        if not a or a.bot or a is v or not v.alive:
+        if not a or a.uid not in self.money or a is v or not v.alive:  # 只算玩家（含 2v2 補位 NPC）
             return
         v.dmg_by[a.uid] = v.dmg_by.get(a.uid, 0) + dmg
-        if a.team == v.team and not v.bot and (a.uid, v.uid) not in self.ff_pen:  # 合作：誤傷隊友
+        if a.team == v.team and v.uid in self.money and (a.uid, v.uid) not in self.ff_pen:  # 誤傷隊友
             self.ff_pen.add((a.uid, v.uid))
             self.give(a.uid, -TEAM_DMG_PENALTY, "Team damage")
 
     def kill_rewards(self, v, a, wname):
-        if not a or a.bot or a is v:
+        if not a or a.uid not in self.money or a is v:
             return
         if a.team == v.team:
-            if not v.bot:
+            if v.uid in self.money:
                 self.give(a.uid, -TEAMKILL_PENALTY, "Teamkill")
             return
         amt = KILL_REWARD.get(KEY_BY_NAME.get(wname, ""), 300)
@@ -124,13 +126,19 @@ class EconomyMixin:
             amt *= COOP_KILL_SCALE
         self.give(a.uid, amt, f"Kill ({wname})")
         for uid, d in v.dmg_by.items():  # 助攻：同隊、打了夠多傷害但不是自己殺的
-            if uid != a.uid and uid in self.humans and d >= ASSIST_DMG:
+            same = self.mode != "team" or self.team_of(uid) == self.team_of(a.uid)
+            if uid != a.uid and uid in self.money and d >= ASSIST_DMG and same:
                 self.give(uid, ASSIST_REWARD, "Assist")
 
     # ---------------- 回合結束
     def round_end_rewards(self, rw):
-        for uid in self.humans:
-            win = bool(rw) if self.mode == "coop" else rw == uid
+        for uid in self.participants() if self.mode != "coop" else self.humans:
+            if self.mode == "coop":
+                win = bool(rw)
+            elif self.mode == "team":
+                win = self.team_of(uid) == rw  # 2v2：同隊一起拿勝利獎金或連敗補償
+            else:
+                win = rw == uid
             if win:
                 self.give(uid, COOP_WIN_REWARD if self.mode == "coop" else WIN_REWARD, "Round win")
                 self.loss[uid] = max(0, self.loss[uid] - 1)
@@ -140,7 +148,7 @@ class EconomyMixin:
 
     def carry_over(self):
         """回合結束 → 下一回合：活著的人保留身上的裝備，陣亡的只剩 USP-S；半場時全部重設。"""
-        for uid in self.humans:
+        for uid in (self.participants() if self.mode != "coop" else self.humans):
             u = next((x for x in self.units if x.uid == uid), None)
             if u and u.alive:
                 self.kit[uid] = {"primary": u.guns.get("primary"), "pistol": u.guns["pistol"],
@@ -153,7 +161,27 @@ class EconomyMixin:
             self.halftime = True
         self.hist = {u: [] for u in self.hist}
 
+    def bot_buy(self, uid):
+        """2v2 補位 NPC 用自己的錢買：錢夠買步槍＋防彈衣，不夠買衝鋒槍，再不夠就只買防彈衣或存錢，剩下的買投擲物。"""
+        kit = self.kit[uid]
+        m = lambda: self.money[uid]
+        if not kit["primary"]:
+            rifles = [k for k in ("ak", "m4") if m() >= PRICES[k] + PRICES["armor"]]
+            if m() >= PRICES["awp"] + PRICES["armor"] + 1000 and random.random() < 0.25:
+                self.buy(uid, "awp")
+            elif rifles:
+                self.buy(uid, random.choice(rifles))
+            elif m() >= PRICES["smg"] + PRICES["armor"] and m() < 2700:
+                self.buy(uid, "smg")
+        if kit["armor"] < 100 and m() >= PRICES["armor"]:
+            self.buy(uid, "armor")
+        for n in ("he", "flash", "smoke"):
+            if m() >= PRICES[n] + 200:
+                self.buy(uid, n)
+        self.hist[uid] = []
+
     def economy_snapshot(self):
-        return {"m": [self.money[0], self.money[1]], "kit": [self.kit[0], self.kit[1]],
-                "earn": [self.earn[0], self.earn[1]], "hist": [[h[0] for h in self.hist[0]], [h[0] for h in self.hist[1]]],
+        r = range(4)
+        return {"m": [self.money[u] for u in r], "kit": [self.kit[u] for u in r],
+                "earn": [self.earn[u] for u in r], "hist": [[h[0] for h in self.hist[u]] for u in r],
                 "halftime": self.halftime}

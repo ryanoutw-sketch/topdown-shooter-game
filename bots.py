@@ -133,14 +133,14 @@ class BotMixin:
                 b.strafe_t = random.uniform(0.3, 0.9)
             if not moving:
                 px, py = -math.sin(ta), math.cos(ta)
-                adv = 0.8 if b.guns["primary"] in ("shotgun", "smg") and dist > 260 else 0
+                adv = 0.8 if b.guns.get("primary") in ("shotgun", "smg") and dist > 260 else 0
                 vx, vy = px * b.strafe_dir + math.cos(ta) * adv, py * b.strafe_dir + math.sin(ta) * adv
                 if vx or vy:
                     n = math.hypot(vx, vy)
                     self.move_unit(b, vx / n * speed * 0.8 * dt, vy / n * speed * 0.8 * dt)
                     moving = True
             if b.react <= 0 and abs(ang_diff(b.angle, ta)) < 0.12 and b.pause <= 0 and b.reload_t <= 0:
-                if b.slot != "primary" and b.mag["primary"] > 0:
+                if b.slot != "primary" and "primary" in b.guns and b.mag.get("primary", 0) > 0:
                     b.slot = "primary"
                 elif b.mag[b.slot] == 0 and b.res[b.slot] == 0:
                     b.slot = "pistol"
@@ -168,7 +168,7 @@ class BotMixin:
                 goal = b.route[0]
                 if math.hypot(goal[0] - b.x, goal[1] - b.y) < 50:
                     b.route.pop(0)
-            elif enemies:
+            elif enemies and not getattr(b, "hold", False):  # 防守方 NPC（hold）到了包點就守著，不主動找人
                 b.hunt_t -= dt
                 if b.hunt_t <= 0 or b.hunt is None:
                     e = random.choice(enemies)

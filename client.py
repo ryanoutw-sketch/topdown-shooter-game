@@ -48,6 +48,14 @@ def build_input(view, state, keys_down, clicked, wheel, mouse, rects):
            "sh": int(k[pygame.K_LSHIFT] or k[pygame.K_RSHIFT]),
            "mx": round(mouse[0] / ZOOM + view.cam[0], 1), "my": round(mouse[1] / ZOOM + view.cam[1], 1),
            "held": int(pygame.mouse.get_pressed()[0]), "click": clicked, "cmds": []}
+    if state == "lobby":  # 大廳：T 換隊、點隊伍加入（2v2）
+        if pygame.K_t in keys_down:
+            inp["cmds"].append(["team_toggle"])
+        for r, act in rects or []:
+            if clicked and isinstance(act, tuple) and act[0] == "team" and r.collidepoint(mouse):
+                inp["cmds"].append(["team", act[1]])
+        inp["click"] = False
+        return inp
     if state == "buy":  # 商店：左鍵買、右鍵退款、1–5 快速買主武器、Enter 準備
         pick = None
         for key in keys_down:

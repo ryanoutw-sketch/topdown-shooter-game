@@ -12,7 +12,7 @@ import pygame
 
 from config import SW, SH, WIN_ROUNDS, INTRO_TIME, IRIS_TIME, FREEZE_TIME, CT_COL, T_COL, TEAM_NAMES
 from map_data import spawn_where
-from utils import font, team_col, text_surface, fit_width
+from utils import font, team_col, text_surface, fit_width, my_side, my_side_won
 
 GOLD = (240, 200, 90)
 INK = (8, 8, 12)
@@ -227,9 +227,10 @@ class Animator:
         sc = score or S["score"]
         if S["mode"] == "coop":
             return (sc[0], sc[1]), (CT_COL, T_COL)
-        team = S["side"][me]
+        team = S["side"][me] if me < len(S["side"]) else "CT"
         enemy = "T" if team == "CT" else "CT"
-        return (sc[me], sc[1 - me]), (team_col(team), team_col(enemy))
+        mi = my_side(S, me)
+        return (sc[mi], sc[1 - mi]), (team_col(team), team_col(enemy))
 
     # ---------------- 回合開始：橫幅 + 3-2-1 + 開始！
     def draw_round_start(self, S, me):
@@ -286,14 +287,18 @@ class Animator:
             elif S["rw"] < 0:
                 self.play("beep")
             else:
-                self.play("round_win" if S["rw"] == me else "round_lose")
+                self.play("round_win" if my_side_won(S, me) else "round_lose")
         bt = self.t - self.banner_t
         if S["mode"] == "coop":
             big = "Defenders win" if S["rw"] else "Attackers win"
             col = CT_COL if S["rw"] else T_COL
         else:
-            big = "Draw" if S["rw"] < 0 else ("You won the round" if S["rw"] == me else "Opponent won the round")
-            col = (230, 230, 230) if S["rw"] < 0 else (CT_COL if S["rw"] == me else T_COL)
+            won = my_side_won(S, me)
+            if S["mode"] == "team":
+                big = "Your team won" if won else "Enemy team won"
+            else:
+                big = "Draw" if S["rw"] < 0 else ("You won the round" if won else "Opponent won the round")
+            col = (230, 230, 230) if S["rw"] < 0 else (CT_COL if won else T_COL)
         left = max(0, math.ceil(S.get("end_t", 0) - 0.6))
         if bt > 2.4:  # 顯示 2 秒多之後收成比分板下面的一條細提示，不擋住畫面上方
             k = ease_out_cubic((bt - 2.4) / 0.3)
@@ -326,14 +331,19 @@ class Animator:
                   popk if nb != ob else 1.0)
         self.text(f"{S['reason']}   ·   Next round in {left}", self.f_s, (210, 210, 218), (SW / 2, y0 + 72), ta)
 
+    def summary_rows(self, S, me):
+        """結算表的列：2v2 是四個位置（自己的隊伍在上面，名字用隊伍顏色）；其他模式是真人玩家。"""
+        if S["mode"] == "team" and S.get("roster"):
+            mi = my_side(S, me)
+            uids = sorted((int(k) for k in S["roster"]), key=lambda u: (S["teams"][u] != mi, u))
+            return [(u, CT_COL if S["teams"][u] == mi else T_COL) for u in uids]
+        return [(u, (240, 240, 245)) for u in S["humans"] if u < 4]
+
     # ---------------- 整場結算：標題彈出、彩帶、數字累加
     def draw_over(self, S, me, is_host):
         s = self.s
         ot = self.t - (self.over_t if self.over_t is not None else self.t)
-        if S["mode"] == "coop":
-            won = S["score"][0] >= WIN_ROUNDS
-        else:
-            won = S["score"][me] >= WIN_ROUNDS
+        won = S["score"][my_side(S, me)] >= WIN_ROUNDS
         if not self.confetti and ot < 0.1:
             self.play("fanfare" if won else "defeat")
             if won:
@@ -369,16 +379,19 @@ class Animator:
         ha = clamp((ot - 0.55) / 0.3)
         for name, x in cols:
             self.text(name, self.f_s, (160, 160, 170), (x, 345), ha)
-        for i, uid in enumerate(S["humans"]):
+        rows = self.summary_rows(S, me)
+        gap = 42 if len(rows) <= 2 else 34
+        for i, (uid, tcol) in enumerate(rows):
             st = list(S["stats"][uid]) + [0, 0]
             kills, deaths, dealt, taken = st[:4]
             vals = [S["names"][uid], round(kills * k), round(deaths * k), round(dealt * k),
                     round(dealt * k / rounds), round(taken * k)]
             a = clamp((ot - 0.6 - i * 0.15) / 0.3)
             for (name, x), v in zip(cols, vals):
-                col = (240, 240, 245) if name in ("Player", "Damage", "ADR") else (205, 205, 212)
-                self.text(str(v), self.f_m, col, (x, 380 + i * 42), a)
+                col = tcol if name == "Player" else (240, 240, 245) if name in ("Damage", "ADR") else (205, 205, 212)
+                self.text(str(v), self.f_m, col, (x, 380 + i * gap), a)
         self.text(f"{rounds} rounds  ·  ADR = average damage per round", self.f_s, (150, 150, 160),
-                  (SW / 2, 380 + len(S["humans"]) * 42 + 4), clamp((ot - 1.0) / 0.4))
+                  (SW / 2, 380 + len(rows) * gap + 4), clamp((ot - 1.0) / 0.4))
         hint = "Enter Play again · ESC Lobby" if is_host else "Waiting for the host to start a rematch…"
-        self.text(hint, self.f_m, (200, 200, 205), (SW / 2, 540), clamp((ot - 1.6) / 0.4) * (0.7 + 0.3 * math.sin(self.t * 3)))
+        hy = max(540, 380 + len(self.summary_rows(S, me)) * 42 + 30)  # 4 個人時往下移，不壓到數據表
+        self.text(hint, self.f_m, (200, 200, 205), (SW / 2, hy), clamp((ot - 1.6) / 0.4) * (0.7 + 0.3 * math.sin(self.t * 3)))

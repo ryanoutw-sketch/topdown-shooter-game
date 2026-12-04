@@ -14,7 +14,7 @@ HALF_ROUNDS = 7      # 打完第 7 回合換邊（對戰），雙方金錢重設
 R = 13  # 角色半徑
 
 # 遊戲版本：兩台電腦版本不同時，大廳會警告（改了連線內容或新增地圖時請更新）
-GAME_VERSION = "2026.12-pickup"
+GAME_VERSION = "2026.12-2v2"
 
 # ---------------- 動畫
 INTRO_TIME = 3.4      # 開啟遊戲的標題動畫（任意鍵可跳過）
@@ -113,7 +113,7 @@ DARK_ALPHA = 245
 TEAM_NAMES = {"CT": "Defenders", "T": "Attackers"}
 
 BOT_NAMES = ["Gus", "Kilo", "Raven", "Vex", "Bishop", "Nomad", "Sable"]
-MODE_NAMES = {"coop": "Co-op: team up vs NPCs", "pvp": "Versus: 1v1, swap sides"}
+MODE_NAMES = {"coop": "Co-op vs NPCs", "pvp": "Versus 1v1", "team": "2v2 Teams"}
 
 CT_COL = (80, 140, 235)
 T_COL = (225, 140, 55)

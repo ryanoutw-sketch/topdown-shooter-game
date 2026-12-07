@@ -28,19 +28,19 @@ PICKUP_R = 34         # 離地上的槍多近可以撿（px）
 # ---------------- 武器
 WEAPONS = {
     "pistol": dict(name="USP-S Pistol", dmg=34, rate=0.17, mag=12, res=48, reload=1.6, spread=0.012,
-                   move=0.05, recoil=0.03, speed=245, pellets=1, range=1400, auto=False, snd="shot", length=14, view=520),
+                   move=0.25, recoil=0.03, speed=245, pellets=1, range=1400, auto=False, snd="shot", length=14, view=520),
     "deagle": dict(name="Desert Eagle", dmg=63, rate=0.27, mag=7, res=35, reload=2.2, spread=0.016,
-                   move=0.10, recoil=0.07, speed=230, pellets=1, range=1800, auto=False, snd="shot", length=16, view=560),
+                   move=0.50, recoil=0.07, speed=230, pellets=1, range=1800, auto=False, snd="shot", length=16, view=560),
     "smg": dict(name="MP7 SMG", dmg=24, rate=0.075, mag=30, res=120, reload=2.0, spread=0.03,
-                move=0.035, recoil=0.012, speed=238, pellets=1, range=1200, auto=True, snd="shot", length=18, view=500),
+                move=0.175, recoil=0.012, speed=238, pellets=1, range=1200, auto=True, snd="shot", length=18, view=500),
     "m4": dict(name="M4A4 Rifle", dmg=32, rate=0.092, mag=30, res=90, reload=2.4, spread=0.007,
-               move=0.10, recoil=0.017, speed=218, pellets=1, range=2200, auto=True, snd="rifle", length=22, view=640),
+               move=0.50, recoil=0.017, speed=218, pellets=1, range=2200, auto=True, snd="rifle", length=22, view=640),
     "ak": dict(name="AK-47 Rifle", dmg=38, rate=0.1, mag=30, res=90, reload=2.5, spread=0.009,
-               move=0.12, recoil=0.025, speed=212, pellets=1, range=2200, auto=True, snd="rifle", length=22, view=620),
+               move=0.6, recoil=0.025, speed=212, pellets=1, range=2200, auto=True, snd="rifle", length=22, view=620),
     "shotgun": dict(name="Nova Shotgun", dmg=17, rate=0.85, mag=8, res=32, reload=2.8, spread=0.10,
-                    move=0.03, recoil=0.0, speed=222, pellets=9, range=650, auto=False, snd="shotgun", length=20, view=440),
+                    move=0.15, recoil=0.0, speed=222, pellets=9, range=650, auto=False, snd="shotgun", length=20, view=440),
     "awp": dict(name="AWP Sniper", dmg=500, rate=1.45, mag=5, res=30, reload=3.6, spread=0.0015,
-                move=0.28, recoil=0.0, speed=185, pellets=1, range=2800, auto=False, snd="awp", length=28, view=840),
+                move=1.4, recoil=0.0, speed=185, pellets=1, range=2800, auto=False, snd="awp", length=28, view=840),
 }
 PRIMARIES = ["smg", "m4", "ak", "shotgun", "awp"]
 NADES = ("he", "smoke", "molotov", "flash")

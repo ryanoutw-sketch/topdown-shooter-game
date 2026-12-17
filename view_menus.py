@@ -14,7 +14,7 @@ class MenuMixin:
     def lobby(self, S, me, is_host, mouse, ip, port, w=None):
         s = self.s
         s.fill((22, 20, 18))
-        self.text("2D TOP DOWN SHOOTING GAME", self.f_xl, (230, 190, 90), (SW // 2, 80), "center")
+        self.text("VECTOR SIEGE", self.f_xl, (230, 190, 90), (SW // 2, 80), "center")
         self.text("ONLINE  ·  UP TO 4 PLAYERS", self.f_m, (220, 220, 220), (SW // 2, 135), "center")
         acts = []
         for i, m in enumerate(("coop", "pvp", "team")):

@@ -1,5 +1,5 @@
 """
-2D Top Down Shooting Game — 雙人連線版 (Python + pygame)
+Vector Siege — 雙人連線版 (Python + pygame)
 
 安裝:  py -m pip install pygame
 主機:  py topdown_shooter.py --host                     （可加 --name 小明）
@@ -34,7 +34,7 @@ from utils import local_ip
 
 
 def run_host(port, name):
-    screen, clock, sounds = setup("2D Top Down Shooting Game — Host")
+    screen, clock, sounds = setup("Vector Siege — Host")
     game = Game()
     game.names[0] = name or "P1"
     ui = Screen(screen, sounds, 0)
@@ -189,7 +189,7 @@ def run_client(host, port, name):
         return
     net = Net(sock)
     net.send({"t": "hello", "name": name or "P2", "ver": GAME_VERSION})
-    screen, clock, sounds = setup("2D Top Down Shooting Game — Client")
+    screen, clock, sounds = setup("Vector Siege — Client")
     ui = Screen(screen, sounds, 1)
 
     while True:
@@ -222,7 +222,7 @@ def run_client(host, port, name):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="2D Top Down Shooting Game — online (up to 4 players)")
+    ap = argparse.ArgumentParser(description="Vector Siege — online (up to 4 players)")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--host", action="store_true", help="host a game")
     g.add_argument("--join", metavar="IP", help="IP address of the host to join")

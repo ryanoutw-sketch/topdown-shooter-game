@@ -1,4 +1,4 @@
-# 2D Top Down Shooting Game — 雙人連線版
+# Vector Siege — 雙人連線版
 
 ## 執行
 

@@ -1,5 +1,5 @@
 """
-2D Top Down Shooting Game — 單機版 — 與 NPC 對戰 (Python + pygame)
+Vector Siege — 單機版 — 與 NPC 對戰 (Python + pygame)
 
 安裝:  py -m pip install pygame
 執行:  py cs_offline.py
@@ -1101,7 +1101,7 @@ class View:
 def main_menu(view, mouse, diff):
     s = view.s
     s.fill((22, 20, 18))
-    view.text("2D TOP DOWN SHOOTING GAME", view.f_xl, (230, 190, 90), (SW // 2, 110), "center")
+    view.text("VECTOR SIEGE", view.f_xl, (230, 190, 90), (SW // 2, 110), "center")
     view.text("Single-player · vs NPCs", view.f_m, (220, 220, 220), (SW // 2, 170), "center")
     rects = []
     for i, k in enumerate((1, 2, 3)):
@@ -1124,7 +1124,7 @@ def main():
     pygame.mixer.pre_init(22050, -16, 2, 256)
     pygame.init()
     screen = pygame.display.set_mode((SW, SH))
-    pygame.display.set_caption("2D Top Down Shooting Game — Single-player")
+    pygame.display.set_caption("Vector Siege — Single-player")
     pygame.key.stop_text_input()  # 關閉輸入法（注音/IME 開著時 WASD 會被吃掉或卡住）
     clock = pygame.time.Clock()
     assets = {"sounds": synth_sounds()}

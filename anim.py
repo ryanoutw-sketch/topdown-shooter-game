@@ -135,7 +135,7 @@ class Animator:
         s.blit(self.overlay, (0, 0), special_flags=pygame.BLEND_ALPHA_SDL2)
 
         cx, cy = SW // 2, SH // 2 - 30
-        title = text_surface(self.f_title, "2D TOP DOWN SHOOTING GAME", GOLD)
+        title = text_surface(self.f_title, "VECTOR SIEGE", GOLD)
         tw, th = title.get_size()
         tx, ty = cx - tw // 2, cy - th // 2
 
@@ -160,7 +160,7 @@ class Animator:
             self.play("whoosh")
         reveal = int(clamp(hx - tx, 0, tw))
         if reveal > 0:
-            sh = text_surface(self.f_title, "2D TOP DOWN SHOOTING GAME", (0, 0, 0))
+            sh = text_surface(self.f_title, "VECTOR SIEGE", (0, 0, 0))
             s.blit(sh, (tx + 4, ty + 4), (0, 0, reveal, th), special_flags=pygame.BLEND_ALPHA_SDL2)
             s.blit(title, (tx, ty), (0, 0, reveal, th), special_flags=pygame.BLEND_ALPHA_SDL2)
         if -100 < hx < SW + 300 and t < 1.3:

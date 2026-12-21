@@ -31,18 +31,22 @@ from game import Game
 from map_data import MAP_ORDER
 from network import Net
 from utils import local_ip
+from view import View
 
 
-def run_host(port, name):
-    screen, clock, sounds = setup("Vector Siege — Host")
+def run_host(port, name, display, clock, sounds):
     game = Game()
     game.names[0] = name or "P1"
-    ui = Screen(screen, sounds, 0)
+    ui = Screen(display.canvas, sounds, 0)
     ip = local_ip()
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(("0.0.0.0", port))
+    try:
+        srv.bind(("0.0.0.0", port))
+    except OSError as e:
+        srv.close()
+        return f"Cannot host on port {port}: {e}"
     srv.listen(4)
     clients = {}  # 編號 1–3 → 連線（最多 3 個人加入，加上主機共 4 人）
 
@@ -65,13 +69,17 @@ def run_host(port, name):
 
     while True:
         dt = min(clock.tick(FPS) / 1000, 0.05)
-        quit_, keys_down, clicked, wheel = poll()
+        events, switched = display.events()
+        quit_, keys_down, clicked, wheel = poll(events)
         if quit_:
             break
+        if switched:
+            ui.fire_lock = True
+            continue
         if ui.anim.intro_on and (keys_down or clicked):  # 入場動畫：任意鍵跳過（這一下不當成其他操作）
             ui.anim.skip_intro()
             keys_down, clicked = [], False
-        mouse = pygame.mouse.get_pos()
+        mouse = display.to_canvas_pos(pygame.mouse.get_pos())
 
         # ---- 連線狀態（每位加入者各自處理）
         inputs = {0: None}
@@ -172,39 +180,42 @@ def run_host(port, name):
                 net.send(snap)
         ui.feed([snap])
         ui.draw(dt, mouse, True, ip, port)
-        pygame.display.flip()
+        display.present()
 
     for net in list(clients.values()):
         if net:
             net.close()
     srv.close()
-    pygame.quit()
 
 
-def run_client(host, port, name):
+def run_client(host, port, name, display, clock, sounds):
     try:
         sock = socket.create_connection((host, port), timeout=5)
     except OSError as e:
-        print(f"Cannot connect to {host}:{port} → {e}\nMake sure the host is running --host and the firewall allows TCP {port}")
-        return
+        return f"Cannot connect to {host}:{port} — {e}"
     net = Net(sock)
     net.send({"t": "hello", "name": name or "P2", "ver": GAME_VERSION})
-    screen, clock, sounds = setup("Vector Siege — Client")
-    ui = Screen(screen, sounds, 1)
+    ui = Screen(display.canvas, sounds, 1)
 
     while True:
         dt = min(clock.tick(FPS) / 1000, 0.05)
-        quit_, keys_down, clicked, wheel = poll()
+        events, switched = display.events()
+        quit_, keys_down, clicked, wheel = poll(events)
+        if switched:
+            ui.fire_lock = True
+            if quit_:
+                break
+            continue
         if ui.anim.intro_on and (keys_down or clicked):  # 入場動畫：任意鍵跳過
             ui.anim.skip_intro()
             keys_down, clicked = [], False
         if quit_ or pygame.K_ESCAPE in keys_down:
             break
-        mouse = pygame.mouse.get_pos()
+        mouse = display.to_canvas_pos(pygame.mouse.get_pos())
         if not net.alive:
             pygame.mouse.set_visible(True)
             ui.view.message(["Disconnected from host", "Press ESC to quit"])
-            pygame.display.flip()
+            display.present()
             continue
         msgs = net.drain()
         for m in msgs:
@@ -215,21 +226,110 @@ def run_client(host, port, name):
         ui.draw(dt, mouse, False)
         inp["t"] = "in"
         net.send(inp)
-        pygame.display.flip()
+        display.present()
 
     net.close()
-    pygame.quit()
 
 
-if __name__ == "__main__":
+def startup_menu(display, clock, view, name, ip, error=None):
+    focus = None
+    values = {"name": name[:12], "ip": ip}
+    pygame.mouse.set_visible(True)
+    pygame.key.stop_text_input()
+    try:
+        while True:
+            clock.tick(FPS)
+            events, switched = display.events()
+            for e in events:
+                if e.type == pygame.QUIT:
+                    return "quit", values
+                if switched:
+                    continue
+                if e.type == pygame.KEYDOWN:
+                    if e.key == pygame.K_ESCAPE:
+                        if error:
+                            return "back", values
+                        return "quit", values
+                    if focus and e.key == pygame.K_BACKSPACE:
+                        values[focus] = values[focus][:-1]
+                elif e.type == pygame.TEXTINPUT and focus:
+                    if focus == "name":
+                        values[focus] = (values[focus] + "".join(c for c in e.text if c.isprintable()))[:12]
+                    else:
+                        values[focus] = (values[focus] + "".join(c for c in e.text if c in "0123456789.:"))[:64]
+                elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                    pos = display.to_canvas_pos(e.pos)
+                    act = next((a for r, a in view.startup_menu(values["name"], values["ip"], focus,
+                                display.fullscreen, pos, error) if r.collidepoint(pos)), None)
+                    if act in ("name", "ip"):
+                        focus = act
+                        pygame.key.start_text_input()
+                    else:
+                        focus = None
+                        pygame.key.stop_text_input()
+                        if act == "fullscreen":
+                            display.toggle_fullscreen()
+                            break
+                        if act:
+                            return act, values
+            mouse = display.to_canvas_pos(pygame.mouse.get_pos())
+            view.startup_menu(values["name"], values["ip"], focus, display.fullscreen, mouse, error)
+            display.present()
+    finally:
+        pygame.key.stop_text_input()
+
+
+def join_address(value, port):
+    """允許在 IPv4 位址後附加連接埠。"""
+    value = value.strip() or "127.0.0.1"
+    if value.count(":") == 1:
+        host, raw_port = value.rsplit(":", 1)
+        if not host or not raw_port.isdigit() or not 1 <= int(raw_port) <= 65535:
+            raise ValueError("Enter a valid IP and port.")
+        return host, int(raw_port)
+    return value, port
+
+
+def main():
     ap = argparse.ArgumentParser(description="Vector Siege — online (up to 4 players)")
-    g = ap.add_mutually_exclusive_group(required=True)
+    g = ap.add_mutually_exclusive_group(required=False)
     g.add_argument("--host", action="store_true", help="host a game")
     g.add_argument("--join", metavar="IP", help="IP address of the host to join")
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--name", default="", help="display name")
+    ap.add_argument("--fullscreen", action="store_true", help="start in fullscreen")
     args = ap.parse_args()
-    if args.host:
-        run_host(args.port, args.name)
-    else:
-        run_client(args.join, args.port, args.name)
+    display, clock, sounds = setup("Vector Siege", args.fullscreen)
+    try:
+        if args.host or args.join is not None:
+            error = (run_host(args.port, args.name, display, clock, sounds) if args.host else
+                     run_client(args.join, args.port, args.name, display, clock, sounds))
+            if error:
+                print(error)
+            return
+        view = View(display.canvas)
+        name, ip, error = args.name, "127.0.0.1", None
+        while True:
+            action, values = startup_menu(display, clock, view, name, ip, error)
+            name, ip = values["name"], values["ip"]
+            if action == "quit":
+                break
+            if action == "back":
+                error = None
+                continue
+            error = None
+            if action == "host":
+                error = run_host(args.port, name, display, clock, sounds)
+            elif action == "join":
+                try:
+                    host, port = join_address(ip, args.port)
+                except ValueError as e:
+                    error = str(e)
+                else:
+                    error = run_client(host, port, name, display, clock, sounds)
+    finally:
+        pygame.quit()
+
+
+if __name__ == "__main__":
+    main()

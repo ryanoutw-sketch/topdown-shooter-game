@@ -4,6 +4,7 @@
 """
 
 SW, SH = 1280, 720
+WINDOW_SIZE = (SW, SH)
 FPS = 60
 PORT = 5555
 TILE = 40

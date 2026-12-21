@@ -10,6 +10,40 @@ from utils import team_col, my_side
 
 
 class MenuMixin:
+    def startup_menu(self, name, ip, focus, fullscreen, mouse, error=None):
+        """啟動畫面與連線錯誤頁，回傳可點擊區域。"""
+        s = self.s
+        s.fill((22, 20, 18))
+        gold = (230, 190, 90)
+        self.text("VECTOR SIEGE", self.f_xl, gold, (SW // 2, 80), "center")
+        self.text("ONLINE", self.f_m, (200, 200, 200), (SW // 2, 135), "center")
+        if error:
+            self.text("Connection failed", self.f_l, gold, (SW // 2, 260), "center")
+            self.text(error, self.f_m, (255, 140, 110), (SW // 2, 330), "center", max_w=900)
+            r = pygame.Rect(SW // 2 - 150, 410, 300, 54)
+            self._startup_button(r, "Back", mouse)
+            return [(r, "back")]
+        fields = []
+        for key, label, value, y in (("name", "Nickname", name, 200), ("ip", "Host IP", ip, 290)):
+            r = pygame.Rect(SW // 2 - 220, y + 25, 440, 46)
+            self.text(label, self.f_s, (200, 200, 200), (r.x, y))
+            pygame.draw.rect(s, (34, 36, 44), r, border_radius=8)
+            pygame.draw.rect(s, gold if focus == key else (75, 75, 80), r, 2, border_radius=8)
+            self.text(value, self.f_m, (240, 240, 240), (r.x + 12, r.centery), "midleft", max_w=r.w - 24)
+            fields.append((r, key))
+        for i, (key, label) in enumerate((("host", "Host Game"), ("join", "Join Game"),
+                                          ("fullscreen", "Fullscreen: " + ("Fullscreen" if fullscreen else "Windowed")),
+                                          ("quit", "Quit"))):
+            r = pygame.Rect(SW // 2 - 220, 385 + i * 70, 440, 54)
+            self._startup_button(r, label, mouse)
+            fields.append((r, key))
+        return fields
+
+    def _startup_button(self, r, label, mouse):
+        pygame.draw.rect(self.s, (65, 67, 80) if r.collidepoint(mouse) else (34, 36, 44), r, border_radius=10)
+        pygame.draw.rect(self.s, (180, 145, 75), r, 2, border_radius=10)
+        self.text(label, self.f_m, (240, 240, 240), r.center, "center")
+
     # ---------------- 選單畫面
     def lobby(self, S, me, is_host, mouse, ip, port, w=None):
         s = self.s

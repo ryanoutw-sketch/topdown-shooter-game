@@ -51,9 +51,9 @@ class MenuMixin:
                   (180, 180, 185), (SW // 2, 86), "center", max_w=SW - 80)
 
         acts = []
-        list_x, list_y, list_w, list_h = 110, 120, SW - 220, 390
-        refresh_r = pygame.Rect(list_x + list_w - 260, 72, 120, 36)
-        back_r = pygame.Rect(list_x + list_w - 128, 72, 128, 36)
+        list_x, list_y, list_w, list_h = 110, 114, SW - 220, 408
+        refresh_r = pygame.Rect(list_x + list_w - 260, 66, 120, 36)
+        back_r = pygame.Rect(list_x + list_w - 128, 66, 128, 36)
         self._startup_button(refresh_r, "Refresh", mouse, font=self.f_s)
         self._startup_button(back_r, "Back", mouse, font=self.f_s)
         acts.append((refresh_r, "refresh"))
@@ -68,10 +68,13 @@ class MenuMixin:
             self.text("Make sure the host opened a room on the same hotspot / Wi-Fi, or enter the IP below.",
                       self.f_s, (150, 150, 160), (panel.centerx, panel.centery + 18), "center", max_w=panel.w - 60)
         else:
-            row_h, gap = 64, 10
-            visible = rooms[:5]
+            row_h, gap, pad = 84, 12, 18
+            visible = rooms[:4]
+            title_h = self.f_m.get_linesize()
+            sub_h = self.f_s.get_linesize()
+            line_gap = 6
             for i, room in enumerate(visible):
-                ry = list_y + 14 + i * (row_h + gap)
+                ry = list_y + pad + i * (row_h + gap)
                 rr = pygame.Rect(list_x + 14, ry, list_w - 28, row_h)
                 pygame.draw.rect(s, (36, 39, 48), rr, border_radius=9)
                 ver_ok = room.get("version") == GAME_VERSION
@@ -86,10 +89,11 @@ class MenuMixin:
                 map_id = room.get("map", "")
                 map_label = MAPS.get(map_id, {}).get("name", map_id)
                 title = f"{room.get('host_name', 'Host')}   ·   {mode_label}   ·   {map_label}"
-                self.text(title, self.f_m, (240, 240, 240), (rr.x + 18, rr.y + 11), max_w=rr.w - 300)
-
                 sub = f"{room['ip']}:{room['port']}   ·   Players {room['players']}/{room['max_players']}"
-                self.text(sub, self.f_s, (165, 168, 178), (rr.x + 18, rr.bottom - 10), "bottomleft", max_w=rr.w - 360)
+                top_y = rr.centery - (title_h + line_gap + sub_h) // 2
+                title_r = self.text(title, self.f_m, (240, 240, 240), (rr.x + 18, top_y), max_w=rr.w - 300)
+                sub_y = max(top_y + title_h + line_gap, title_r.bottom + line_gap)
+                self.text(sub, self.f_s, (165, 168, 178), (rr.x + 18, sub_y), max_w=rr.w - 360)
 
                 if not ver_ok:
                     badge, bcol = f"Version mismatch ({room.get('version') or 'older'})", (255, 120, 100)

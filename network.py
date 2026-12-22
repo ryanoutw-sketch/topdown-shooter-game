@@ -1,10 +1,12 @@
 """
 網路連線：以換行分隔的 JSON 訊息，背景執行緒收資料。
 """
+import ipaddress
 import json
 import socket
 import threading
 import time
+import uuid
 from collections import deque
 
 from config import (LOBBY_BROADCAST_INTERVAL, LOBBY_BROADCAST_PORT,
@@ -79,6 +81,21 @@ def _bind_udp(port):
     return sock
 
 
+def _ip_priority(ip):
+    """同一個房間從多個網卡收到封包時，優先選擇區網/熱點位址，其次外部位址，最後本機回環。"""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return 0
+    if addr.is_loopback:
+        return 1
+    if addr.is_link_local or addr.is_unspecified:
+        return 0
+    if addr.is_private:
+        return 3
+    return 2
+
+
 def _parse_room_packet(data, addr):
     try:
         msg = json.loads(data.decode("utf-8"))
@@ -101,6 +118,7 @@ def _parse_room_packet(data, addr):
     if status not in ("lobby", "playing"):
         status = "lobby"
     return {
+        "id": str(msg.get("id") or "")[:32],
         "ip": str(addr[0]),
         "port": port,
         "host_name": str(msg.get("host_name") or "Host")[:16],
@@ -120,6 +138,7 @@ class LobbyBroadcaster:
                  interval=LOBBY_BROADCAST_INTERVAL):
         self.broadcast_port = broadcast_port
         self.interval = interval
+        self._room_id = uuid.uuid4().hex[:12]
         self._lock = threading.Lock()
         self._info = dict(initial_info)
         self._stop = threading.Event()
@@ -145,6 +164,7 @@ class LobbyBroadcaster:
         with self._lock:
             msg = dict(self._info)
         msg["t"] = "room"
+        msg["id"] = self._room_id
         msg.setdefault("max_players", LOBBY_MAX_PLAYERS)
         return json.dumps(msg, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -165,8 +185,11 @@ class LobbyBroadcaster:
             if now >= next_send:
                 self._broadcast()
                 next_send = now + self.interval
+            sock = self._sock
+            if sock is None:
+                break
             try:
-                data, addr = self._sock.recvfrom(2048)
+                data, addr = sock.recvfrom(2048)
             except socket.timeout:
                 continue
             except OSError:
@@ -177,7 +200,7 @@ class LobbyBroadcaster:
                 continue
             if isinstance(msg, dict) and msg.get("t") == "sync":
                 try:
-                    self._sock.sendto(self._payload(), addr)
+                    sock.sendto(self._payload(), addr)
                 except OSError:
                     pass
 
@@ -245,9 +268,25 @@ class LobbyBrowser:
         room = _parse_room_packet(data, addr)
         if room is None:
             return
-        room["last_seen"] = time.monotonic()
-        key = (room["ip"], room["port"])
+        now = time.monotonic()
+        if room["id"]:
+            key = ("id", room["id"])
+        else:
+            # 相容舊版尚未帶 id 的 Host，避免多網卡環境列出重複房間
+            key = ("legacy", room["host_name"], room["port"], room["mode"], room["map"], room["version"])
+        new_prio = _ip_priority(room["ip"])
         with self._lock:
+            prev = self._rooms.get(key)
+            if prev is not None and prev["ip"] != room["ip"] and now - prev["ip_seen"] <= 2.0:
+                prev_prio = _ip_priority(prev["ip"])
+                if new_prio <= prev_prio:
+                    room["ip"] = prev["ip"]
+                    room["ip_seen"] = prev["ip_seen"]
+                else:
+                    room["ip_seen"] = now
+            else:
+                room["ip_seen"] = now
+            room["last_seen"] = now
             self._rooms[key] = room
 
     def _run_recv(self, sock):
@@ -268,8 +307,11 @@ class LobbyBrowser:
                 self._refresh_event.clear()
                 self._send_sync()
                 next_sync = now + self.refresh_interval
+            sock = self._query_sock
+            if sock is None:
+                break
             try:
-                data, addr = self._query_sock.recvfrom(4096)
+                data, addr = sock.recvfrom(4096)
             except socket.timeout:
                 continue
             except OSError:

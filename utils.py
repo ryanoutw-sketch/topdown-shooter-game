@@ -61,12 +61,11 @@ def tile_center(t):
 
 
 def local_ip():
+    """從本機名稱取得可顯示的位址；離線時仍提供回環位址。"""
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
+        addresses = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_STREAM)
+        ips = [entry[4][0] for entry in addresses]
+        return next((ip for ip in ips if not ip.startswith("127.")), "127.0.0.1")
     except OSError:
         return "127.0.0.1"
 

@@ -157,6 +157,7 @@ class Screen:
     """兩端共用的「畫面 + 本機輸入」狀態。"""
 
     def __init__(self, screen, sounds, me):
+        pygame.key.stop_text_input()  # 進入遊戲後關閉輸入法，避免移動鍵被攔截
         self.view = View(screen)
         self.world = World()
         self.fx = FX(sounds)

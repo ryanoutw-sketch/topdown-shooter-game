@@ -4,12 +4,138 @@
 import pygame
 
 from config import (SW, SH, MW, MH, WEAPONS, PRIMARIES, DIFFS, MODE_NAMES, GAME_VERSION, PRICES,
-                    START_MONEY, WIN_ROUNDS, HALF_ROUNDS)
+                    START_MONEY, WIN_ROUNDS, HALF_ROUNDS, PORT, LOBBY_BROADCAST_PORT)
 from map_data import MAPS, MAP_ORDER, spawn_where
 from utils import team_col, my_side
 
 
 class MenuMixin:
+    def startup_menu(self, name, ip, focus, fullscreen, mouse, error=None):
+        """啟動畫面與連線錯誤頁，回傳可點擊區域。"""
+        s = self.s
+        s.fill((22, 20, 18))
+        gold = (230, 190, 90)
+        self.text("VECTOR SIEGE", self.f_xl, gold, (SW // 2, 80), "center")
+        self.text("ONLINE", self.f_m, (200, 200, 200), (SW // 2, 135), "center")
+        if error:
+            self.text("Connection failed", self.f_l, gold, (SW // 2, 260), "center")
+            self.text(error, self.f_m, (255, 140, 110), (SW // 2, 330), "center", max_w=900)
+            r = pygame.Rect(SW // 2 - 150, 410, 300, 54)
+            self._startup_button(r, "Back", mouse)
+            return [(r, "back")]
+        fields = []
+        for key, label, value, y in (("name", "Nickname", name, 220),):
+            r = pygame.Rect(SW // 2 - 220, y + 25, 440, 46)
+            self.text(label, self.f_s, (200, 200, 200), (r.x, y))
+            pygame.draw.rect(s, (34, 36, 44), r, border_radius=8)
+            pygame.draw.rect(s, gold if focus == key else (75, 75, 80), r, 2, border_radius=8)
+            self.text(value, self.f_m, (240, 240, 240), (r.x + 12, r.centery), "midleft", max_w=r.w - 24)
+            fields.append((r, key))
+        for i, (key, label) in enumerate((("host", "Host Game"), ("join", "Join Game"),
+                                          ("fullscreen", "Fullscreen: " + ("Fullscreen" if fullscreen else "Windowed")),
+                                          ("quit", "Quit"))):
+            r = pygame.Rect(SW // 2 - 220, 325 + i * 74, 440, 56)
+            self._startup_button(r, label, mouse)
+            fields.append((r, key))
+        self.text("Join Game lists rooms on the same Wi-Fi / hotspot (with manual IP fallback).", self.f_s,
+                  (170, 170, 170), (SW // 2, 668), "center", max_w=SW - 40)
+        return fields
+
+    def join_menu(self, rooms, ip, focus, mouse, error=None):
+        """區網房間列表畫面，底部保留手動輸入 IP 備援。"""
+        s = self.s
+        s.fill((22, 20, 18))
+        gold = (230, 190, 90)
+        self.text("JOIN GAME", self.f_l, gold, (SW // 2, 46), "center")
+        self.text("Rooms on the same Wi-Fi or hotspot  ·  click Join to enter", self.f_s,
+                  (180, 180, 185), (SW // 2, 86), "center", max_w=SW - 80)
+
+        acts = []
+        list_x, list_y, list_w, list_h = 110, 114, SW - 220, 408
+        refresh_r = pygame.Rect(list_x + list_w - 260, 66, 120, 36)
+        back_r = pygame.Rect(list_x + list_w - 128, 66, 128, 36)
+        self._startup_button(refresh_r, "Refresh", mouse, font=self.f_s)
+        self._startup_button(back_r, "Back", mouse, font=self.f_s)
+        acts.append((refresh_r, "refresh"))
+        acts.append((back_r, "back"))
+
+        panel = pygame.Rect(list_x, list_y, list_w, list_h)
+        pygame.draw.rect(s, (28, 30, 36), panel, border_radius=12)
+        pygame.draw.rect(s, (65, 68, 78), panel, 2, border_radius=12)
+
+        if not rooms:
+            self.text("No rooms found yet…", self.f_m, (210, 210, 215), (panel.centerx, panel.centery - 20), "center")
+            self.text("Make sure the host opened a room on the same hotspot / Wi-Fi, or enter the IP below.",
+                      self.f_s, (150, 150, 160), (panel.centerx, panel.centery + 18), "center", max_w=panel.w - 60)
+        else:
+            row_h, gap, pad = 84, 12, 18
+            visible = rooms[:4]
+            title_h = self.f_m.get_linesize()
+            sub_h = self.f_s.get_linesize()
+            line_gap = 6
+            for i, room in enumerate(visible):
+                ry = list_y + pad + i * (row_h + gap)
+                rr = pygame.Rect(list_x + 14, ry, list_w - 28, row_h)
+                pygame.draw.rect(s, (36, 39, 48), rr, border_radius=9)
+                ver_ok = room.get("version") == GAME_VERSION
+                full = room.get("players", 0) >= room.get("max_players", 4)
+                in_lobby = room.get("status") == "lobby"
+                can_join = ver_ok and not full
+
+                border_col = (75, 78, 90) if can_join else (120, 70, 65)
+                pygame.draw.rect(s, border_col, rr, 1, border_radius=9)
+
+                mode_label = MODE_NAMES.get(room.get("mode"), room.get("mode", ""))
+                map_id = room.get("map", "")
+                map_label = MAPS.get(map_id, {}).get("name", map_id)
+                title = f"{room.get('host_name', 'Host')}   ·   {mode_label}   ·   {map_label}"
+                sub = f"{room['ip']}:{room['port']}   ·   Players {room['players']}/{room['max_players']}"
+                top_y = rr.centery - (title_h + line_gap + sub_h) // 2
+                title_r = self.text(title, self.f_m, (240, 240, 240), (rr.x + 18, top_y), max_w=rr.w - 300)
+                sub_y = max(top_y + title_h + line_gap, title_r.bottom + line_gap)
+                self.text(sub, self.f_s, (165, 168, 178), (rr.x + 18, sub_y), max_w=rr.w - 360)
+
+                if not ver_ok:
+                    badge, bcol = f"Version mismatch ({room.get('version') or 'older'})", (255, 120, 100)
+                elif full:
+                    badge, bcol = "Full", (255, 160, 90)
+                elif in_lobby:
+                    badge, bcol = "Lobby", (105, 220, 125)
+                else:
+                    badge, bcol = "In game", (240, 190, 90)
+                btn_r = pygame.Rect(rr.right - 122, rr.centery - 19, 106, 38)
+                self.text(badge, self.f_s, bcol, (btn_r.x - 16, rr.centery), "midright", max_w=210)
+                if can_join:
+                    self._startup_button(btn_r, "Join", mouse, font=self.f_s)
+                    acts.append((btn_r, ("join_room", (room["ip"], room["port"]))))
+                else:
+                    pygame.draw.rect(s, (42, 42, 48), btn_r, border_radius=8)
+                    pygame.draw.rect(s, (78, 78, 86), btn_r, 1, border_radius=8)
+                    self.text("Join", self.f_s, (120, 120, 128), btn_r.center, "center")
+
+        # 手動輸入 IP 備援區
+        self.text("Manual Host IP (fallback)", self.f_s, (195, 195, 200), (list_x, 534))
+        ip_r = pygame.Rect(list_x, 560, list_w - 220, 46)
+        pygame.draw.rect(s, (34, 36, 44), ip_r, border_radius=8)
+        pygame.draw.rect(s, gold if focus == "ip" else (75, 75, 80), ip_r, 2, border_radius=8)
+        self.text(ip, self.f_m, (240, 240, 240), (ip_r.x + 12, ip_r.centery), "midleft", max_w=ip_r.w - 24)
+        acts.append((ip_r, "ip"))
+
+        conn_r = pygame.Rect(ip_r.right + 16, 560, 204, 46)
+        self._startup_button(conn_r, "Connect", mouse, font=self.f_m)
+        acts.append((conn_r, "connect"))
+
+        if error:
+            self.text(error, self.f_s, (255, 125, 100), (SW // 2, 636), "center", max_w=SW - 80)
+        self.text(f"Allow TCP {PORT} and UDP {LOBBY_BROADCAST_PORT} in Windows Firewall if rooms do not appear.  ·  ESC Back",
+                  self.f_s, (150, 150, 160), (SW // 2, 678), "center", max_w=SW - 60)
+        return acts
+
+    def _startup_button(self, r, label, mouse, font=None):
+        pygame.draw.rect(self.s, (65, 67, 80) if r.collidepoint(mouse) else (34, 36, 44), r, border_radius=10)
+        pygame.draw.rect(self.s, (180, 145, 75), r, 2, border_radius=10)
+        self.text(label, font or self.f_m, (240, 240, 240), r.center, "center")
+
     # ---------------- 選單畫面
     def lobby(self, S, me, is_host, mouse, ip, port, w=None):
         s = self.s
@@ -98,7 +224,8 @@ class MenuMixin:
                 self.text(label, self.f_m if on else self.f_s, (235, 235, 235) if on else (150, 150, 155),
                           (r.x + 34, r.centery), "midleft", max_w=r.w - 44)
         if is_host:
-            self.text(f"Other players run:  py topdown_shooter.py --join {ip}    (port {port})", self.f_m, (230, 200, 90), (SW // 2, 556), "center")
+            self.text(f"Others can pick your room in Join Game (or enter IP {ip}:{port}).", self.f_m,
+                      (230, 200, 90), (SW // 2, 556), "center", max_w=SW - 40)
             hint = "M Mode · 1/2/3 Difficulty · G Map · Enter Start · ESC Quit"
             if S["mode"] == "coop" and not S["conn"]:
                 hint = "M Mode · 1/2/3 Difficulty · G Map · Enter Start solo (or wait for others) · ESC Quit"

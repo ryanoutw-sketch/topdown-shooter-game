@@ -10,24 +10,78 @@ import pygame
 from anim import Animator
 from client_fx import FX
 from client_world import World
-from config import SW, SH, PORT, ZOOM, VW, VH, WEAPONS, PRIMARIES, SLOTS, SLOWMO_SCALE
+from config import SW, SH, WINDOW_SIZE, PORT, ZOOM, VW, VH, WEAPONS, PRIMARIES, SLOTS, SLOWMO_SCALE
 from sounds import synth_sounds
 from view import View
 
 
-def setup(caption):
+class Display:
+    """固定邏輯畫布與可切換的實際視窗。"""
+
+    def __init__(self, fullscreen=False):
+        self.fullscreen = fullscreen
+        self.window_size = WINDOW_SIZE
+        self.screen = self._open()
+        self.canvas = pygame.Surface((SW, SH)).convert()
+
+    def _open(self):
+        if self.fullscreen:
+            return pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        return pygame.display.set_mode(self.window_size, pygame.RESIZABLE)
+
+    def set_fullscreen(self, enabled: bool):
+        if enabled == self.fullscreen:
+            return
+        if not self.fullscreen:
+            self.window_size = pygame.display.get_surface().get_size()
+        self.fullscreen = enabled
+        self.screen = self._open()
+
+    def toggle_fullscreen(self):
+        self.set_fullscreen(not self.fullscreen)
+
+    def viewport(self):
+        w, h = pygame.display.get_surface().get_size()
+        scale = min(w / SW, h / SH)
+        width, height = max(1, round(SW * scale)), max(1, round(SH * scale))
+        return pygame.Rect((w - width) // 2, (h - height) // 2, width, height)
+
+    def to_canvas_pos(self, pos):
+        r = self.viewport()
+        return (max(0, min(SW, (pos[0] - r.x) * SW / r.w)),
+                max(0, min(SH, (pos[1] - r.y) * SH / r.h)))
+
+    def present(self):
+        screen = pygame.display.get_surface()
+        r = self.viewport()
+        screen.fill((0, 0, 0))
+        image = self.canvas if r.size == (SW, SH) else pygame.transform.smoothscale(self.canvas, r.size)
+        screen.blit(image, r)
+        pygame.display.flip()
+
+    def events(self):
+        events = pygame.event.get()
+        if any(e.type == pygame.KEYDOWN and (e.key == pygame.K_F11 or
+               (e.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and e.mod & pygame.KMOD_ALT)) for e in events):
+            self.toggle_fullscreen()
+            # 保留關閉視窗事件，丟棄切換當幀的其他輸入。
+            return [e for e in events if e.type == pygame.QUIT], True
+        return events, False
+
+
+def setup(caption, fullscreen=False):
     pygame.mixer.pre_init(22050, -16, 2, 256)
     pygame.init()
-    screen = pygame.display.set_mode((SW, SH))
+    display = Display(fullscreen)
     pygame.display.set_caption(caption)
     pygame.key.stop_text_input()  # 關閉輸入法（注音/IME 開著時 WASD 會被吃掉或卡住）
-    return screen, pygame.time.Clock(), synth_sounds()
+    return display, pygame.time.Clock(), synth_sounds()
 
 
-def poll():
+def poll(events):
     """回傳 (quit, keys_down, clicked, wheel)。"""
     quit_, keys, clicked, wheel = False, [], False, 0
-    for e in pygame.event.get():
+    for e in events:
         if e.type == pygame.QUIT:
             quit_ = True
         elif e.type == pygame.KEYDOWN:
@@ -103,6 +157,7 @@ class Screen:
     """兩端共用的「畫面 + 本機輸入」狀態。"""
 
     def __init__(self, screen, sounds, me):
+        pygame.key.stop_text_input()  # 進入遊戲後關閉輸入法，避免移動鍵被攔截
         self.view = View(screen)
         self.world = World()
         self.fx = FX(sounds)

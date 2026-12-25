@@ -1,6 +1,6 @@
 """
 NPC 的 AI（混入 Game 使用）：A* 尋路、看到敵人後的反應/瞄準/掃射、
-追蹤最後位置、丟手榴彈、躲火焰。
+追蹤最後看到的位置、聽到腳步或槍聲後過去查、丟手榴彈、躲火焰。
 """
 import heapq
 import math
@@ -163,7 +163,7 @@ class BotMixin:
             elif b.heard:
                 goal = b.heard
                 if math.hypot(goal[0] - b.x, goal[1] - b.y) < 40:
-                    b.heard = None
+                    b.heard = b.heard_from = None
             elif b.route:
                 goal = b.route[0]
                 if math.hypot(goal[0] - b.x, goal[1] - b.y) < 50:
@@ -178,7 +178,8 @@ class BotMixin:
             if goal and not moving:
                 face = self.bot_goto(b, goal, speed, dt)
                 moving = True
-                want = math.atan2(b.last_known[1] - b.y, b.last_known[0] - b.x) if b.last_known else face
+                aim = b.last_known or b.heard  # 去查最後看到的點，或是腳步／槍聲的方向
+                want = math.atan2(aim[1] - b.y, aim[0] - b.x) if aim else face
                 b.angle += max(-D["turn"] * dt, min(D["turn"] * dt, ang_diff(b.angle, want)))
             if b.last_known and 0.4 < b.lost_t < 4 and b.nade_cd <= 0:  # 丟手榴彈
                 kx, ky = b.last_known

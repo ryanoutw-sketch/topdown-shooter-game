@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Shield dark tactical background -->
+    <linearGradient id="shieldBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#191612" />
+      <stop offset="50%" stop-color="#121110" />
+      <stop offset="100%" stop-color="#0B0B0F" />
+    </linearGradient>
+
+    <!-- Warm tactical gold gradient matching game UI -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE68C" />
+      <stop offset="48%" stop-color="#F0C85A" />
+      <stop offset="100%" stop-color="#C9962C" />
+    </linearGradient>
+
+    <!-- Metallic outer bevel stroke -->
+    <linearGradient id="borderGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE38A" />
+      <stop offset="50%" stop-color="#E5B84B" />
+      <stop offset="100%" stop-color="#9E7925" />
+    </linearGradient>
+
+    <clipPath id="shieldClip">
+      <polygon points="512,76 890,272 890,692 512,948 134,692 134,272" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Hexagonal Tactical Shield -->
+  <polygon points="512,48 916,258 916,706 512,976 108,706 108,258"
+           fill="url(#shieldBg)" stroke="url(#borderGold)" stroke-width="10" stroke-linejoin="miter" />
+
+  <!-- Interior Map Grid & Subtle Tactical Block Silhouettes (clipped) -->
+  <g clip-path="url(#shieldClip)">
+    <!-- Faint desert tile grid -->
+    <g stroke="#292319" stroke-width="2" opacity="0.55">
+      <line x1="128" y1="48" x2="128" y2="976" /><line x1="176" y1="48" x2="176" y2="976" /><line x1="224" y1="48" x2="224" y2="976" /><line x1="272" y1="48" x2="272" y2="976" /><line x1="320" y1="48" x2="320" y2="976" /><line x1="368" y1="48" x2="368" y2="976" /><line x1="416" y1="48" x2="416" y2="976" /><line x1="464" y1="48" x2="464" y2="976" /><line x1="512" y1="48" x2="512" y2="976" /><line x1="560" y1="48" x2="560" y2="976" /><line x1="608" y1="48" x2="608" y2="976" /><line x1="656" y1="48" x2="656" y2="976" /><line x1="704" y1="48" x2="704" y2="976" /><line x1="752" y1="48" x2="752" y2="976" /><line x1="800" y1="48" x2="800" y2="976" /><line x1="848" y1="48" x2="848" y2="976" /><line x1="896" y1="48" x2="896" y2="976" /><line x1="108" y1="64" x2="916" y2="64" /><line x1="108" y1="112" x2="916" y2="112" /><line x1="108" y1="160" x2="916" y2="160" /><line x1="108" y1="208" x2="916" y2="208" /><line x1="108" y1="256" x2="916" y2="256" /><line x1="108" y1="304" x2="916" y2="304" /><line x1="108" y1="352" x2="916" y2="352" /><line x1="108" y1="400" x2="916" y2="400" /><line x1="108" y1="448" x2="916" y2="448" /><line x1="108" y1="496" x2="916" y2="496" /><line x1="108" y1="544" x2="916" y2="544" /><line x1="108" y1="592" x2="916" y2="592" /><line x1="108" y1="640" x2="916" y2="640" /><line x1="108" y1="688" x2="916" y2="688" /><line x1="108" y1="736" x2="916" y2="736" /><line x1="108" y1="784" x2="916" y2="784" /><line x1="108" y1="832" x2="916" y2="832" /><line x1="108" y1="880" x2="916" y2="880" /><line x1="108" y1="928" x2="916" y2="928" />
+    </g>
+    <!-- Subtle darkened wall / crate shadows echoing Dunes background -->
+    <rect x="134" y="256" width="128" height="112" fill="#0B0A09" opacity="0.65" />
+    <rect x="762" y="612" width="134" height="128" fill="#0B0A09" opacity="0.65" />
+    <g stroke="#2E2518" stroke-width="2" fill="#1C1710" opacity="0.7">
+      <rect x="668" y="176" width="44" height="44" />
+      <line x1="668" y1="176" x2="712" y2="220" />
+      <line x1="712" y1="176" x2="668" y2="220" />
+      <rect x="308" y="756" width="44" height="44" />
+      <line x1="308" y1="756" x2="352" y2="800" />
+      <line x1="352" y1="756" x2="308" y2="800" />
+    </g>
+    <!-- Subtle radial vignette inside shield -->
+    <circle cx="512" cy="512" r="460" fill="none" stroke="#07070A" stroke-width="90" opacity="0.55" />
+  </g>
+
+  <!-- Inner Tactical Inset Frame -->
+  <polygon points="512,76 890,272 890,692 512,948 134,692 134,272"
+           fill="none" stroke="#9C7D34" stroke-width="3" opacity="0.85" />
+
+  <!-- Corner Armor Accents on Inner Shield -->
+  <g fill="#F0C85A" opacity="0.85">
+    <circle cx="512" cy="76" r="4" />
+    <circle cx="512" cy="948" r="4" />
+    <circle cx="134" cy="272" r="3.5" />
+    <circle cx="890" cy="272" r="3.5" />
+    <circle cx="134" cy="692" r="3.5" />
+    <circle cx="890" cy="692" r="3.5" />
+  </g>
+
+  <!-- Concentric Crosshair Rings -->
+  <g id="crosshair-rings">
+    <circle cx="512" cy="512" r="326" fill="none" stroke="#F0C85A" stroke-width="3.5" opacity="0.72" />
+    <circle cx="512" cy="512" r="264" fill="none" stroke="#C89F3E" stroke-width="2" stroke-dasharray="14 10" opacity="0.46" />
+    <line x1="801.1" y1="418.1" x2="846.8" y2="403.2" stroke="#F0C85A" stroke-width="5.5" stroke-linecap="square" opacity="0.88" /><line x1="605.9" y1="801.1" x2="620.8" y2="846.8" stroke="#F0C85A" stroke-width="5.5" stroke-linecap="square" opacity="0.88" /><line x1="222.9" y1="605.9" x2="177.2" y2="620.8" stroke="#F0C85A" stroke-width="5.5" stroke-linecap="square" opacity="0.88" /><line x1="418.1" y1="222.9" x2="403.2" y2="177.2" stroke="#F0C85A" stroke-width="5.5" stroke-linecap="square" opacity="0.88" />
+  </g>
+
+  <!-- Top Tactical Muzzle & Bottom Chevron -->
+  
+    <g id="top-muzzle-emblem">
+      <!-- Vertical center sight line -->
+      <line x1="512" y1="112" x2="512" y2="230" stroke="#F0C85A" stroke-width="2.5" opacity="0.55" />
+      <!-- Minimalist top-down tactical barrel & muzzle brake -->
+      <polygon points="502,144 522,144 525,164 518,164 518,194 527,204 527,220 497,220 497,204 506,194 506,164 499,164" fill="#F0C85A" opacity="0.92" />
+      <!-- Muzzle brake vents -->
+      <rect x="498" y="150" width="28" height="4" fill="#12110F" />
+      <rect x="498" y="158" width="28" height="4" fill="#12110F" />
+      <!-- Flanking tactical chevrons -->
+      <polyline points="462,196 482,182 482,194 462,208" fill="#F0C85A" opacity="0.65" />
+      <polyline points="562,196 542,182 542,194 562,208" fill="#F0C85A" opacity="0.65" />
+    </g>
+    
+  
+    <g id="bottom-emblem">
+      <line x1="512" y1="786" x2="512" y2="896" stroke="#F0C85A" stroke-width="2.5" opacity="0.50" />
+      <polygon points="512,868 476,834 490,834 512,854 534,834 548,834" fill="#F0C85A" opacity="0.88" />
+      <polygon points="512,894 490,872 501,872 512,883 523,872 534,872" fill="#D4A438" opacity="0.72" />
+    </g>
+    
+
+  <!-- Central Horizontal Tracer / Reticle Divider -->
+  <g id="center-divider">
+    <line x1="178" y1="509" x2="488" y2="509" stroke="#F0C85A" stroke-width="2.5" opacity="0.75" />
+    <line x1="536" y1="509" x2="846" y2="509" stroke="#F0C85A" stroke-width="2.5" opacity="0.75" />
+    <polygon points="512,499 522,509 512,519 502,509" fill="#FFE793" />
+  </g>
+
+  <!-- VECTOR SIEGE Pure Vector Lettering -->
+  <g id="wordmark-halo">
+      <path d="M 208.5 354.0 L 233.5 354.0 L 252.5 448.3 L 271.5 354.0 L 296.5 354.0 L 265.1 478.0 L 239.8 478.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 330.5 354.0 L 399.5 354.0 L 392.0 376.0 L 337.5 376.0 L 337.5 405.0 L 386.1 405.0 L 378.6 427.0 L 337.5 427.0 L 337.5 456.0 L 392.0 456.0 L 399.5 478.0 L 330.5 478.0 L 315.5 463.0 L 315.5 369.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 433.5 354.0 L 487.5 354.0 L 502.5 369.0 L 502.5 390.0 L 480.5 390.0 L 480.5 382.8 L 473.8 376.0 L 447.2 376.0 L 440.5 382.8 L 440.5 449.2 L 447.2 456.0 L 473.8 456.0 L 480.5 449.2 L 480.5 442.0 L 502.5 442.0 L 502.5 463.0 L 487.5 478.0 L 433.5 478.0 L 418.5 463.0 L 418.5 369.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 530.5 354.0 L 596.5 354.0 L 605.5 376.0 L 574.5 376.0 L 574.5 478.0 L 552.5 478.0 L 552.5 376.0 L 521.5 376.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 639.5 354.0 L 695.5 354.0 L 710.5 369.0 L 710.5 463.0 L 695.5 478.0 L 639.5 478.0 L 624.5 463.0 L 624.5 369.0 Z M 653.2 376.0 L 681.8 376.0 L 688.5 382.8 L 688.5 449.2 L 681.8 456.0 L 653.2 456.0 L 646.5 449.2 L 646.5 382.8 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 744.5 354.0 L 800.5 354.0 L 815.5 369.0 L 815.5 408.4 L 800.5 423.4 L 784.5 423.4 L 815.5 478.0 L 790.2 478.0 L 759.2 423.4 L 751.5 423.4 L 751.5 478.0 L 729.5 478.0 L 729.5 369.0 Z M 751.5 376.0 L 786.8 376.0 L 793.5 382.8 L 793.5 394.7 L 786.8 401.4 L 751.5 401.4 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 259.0 540.0 L 323.0 540.0 L 339.0 556.0 L 339.0 574.0 L 315.0 574.0 L 315.0 571.2 L 307.8 564.0 L 274.2 564.0 L 267.0 571.2 L 267.0 591.4 L 270.6 595.0 L 323.0 595.0 L 339.0 611.0 L 339.0 658.0 L 323.0 674.0 L 259.0 674.0 L 243.0 658.0 L 243.0 640.0 L 267.0 640.0 L 267.0 642.8 L 274.2 650.0 L 307.8 650.0 L 315.0 642.8 L 315.0 622.6 L 311.4 619.0 L 259.0 619.0 L 243.0 603.0 L 243.0 556.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 369.4 540.0 L 416.6 540.0 L 423.0 546.4 L 423.0 558.7 L 406.8 558.7 L 406.8 655.3 L 423.0 655.3 L 423.0 667.6 L 416.6 674.0 L 369.4 674.0 L 363.0 667.6 L 363.0 655.3 L 379.2 655.3 L 379.2 558.7 L 363.0 558.7 L 363.0 546.4 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 463.0 540.0 L 541.0 540.0 L 533.0 564.0 L 471.0 564.0 L 471.0 595.0 L 526.0 595.0 L 518.0 619.0 L 471.0 619.0 L 471.0 650.0 L 533.0 650.0 L 541.0 674.0 L 463.0 674.0 L 447.0 658.0 L 447.0 556.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 581.0 540.0 L 647.0 540.0 L 663.0 556.0 L 663.0 576.0 L 639.0 576.0 L 639.0 571.2 L 631.8 564.0 L 596.2 564.0 L 589.0 571.2 L 589.0 642.8 L 596.2 650.0 L 631.8 650.0 L 639.0 642.8 L 639.0 631.0 L 614.0 631.0 L 622.0 607.0 L 663.0 607.0 L 663.0 658.0 L 647.0 674.0 L 581.0 674.0 L 565.0 658.0 L 565.0 556.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+      <path d="M 703.0 540.0 L 781.0 540.0 L 773.0 564.0 L 711.0 564.0 L 711.0 595.0 L 766.0 595.0 L 758.0 619.0 L 711.0 619.0 L 711.0 650.0 L 773.0 650.0 L 781.0 674.0 L 703.0 674.0 L 687.0 658.0 L 687.0 556.0 Z" fill="#0B0B0F" stroke="#0B0B0F" stroke-width="18" stroke-linejoin="miter" fill-rule="evenodd" />
+  </g>
+  <g id="wordmark-shadow" transform="translate(6, 7)" opacity="0.95">
+      <path d="M 208.5 354.0 L 233.5 354.0 L 252.5 448.3 L 271.5 354.0 L 296.5 354.0 L 265.1 478.0 L 239.8 478.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 330.5 354.0 L 399.5 354.0 L 392.0 376.0 L 337.5 376.0 L 337.5 405.0 L 386.1 405.0 L 378.6 427.0 L 337.5 427.0 L 337.5 456.0 L 392.0 456.0 L 399.5 478.0 L 330.5 478.0 L 315.5 463.0 L 315.5 369.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 433.5 354.0 L 487.5 354.0 L 502.5 369.0 L 502.5 390.0 L 480.5 390.0 L 480.5 382.8 L 473.8 376.0 L 447.2 376.0 L 440.5 382.8 L 440.5 449.2 L 447.2 456.0 L 473.8 456.0 L 480.5 449.2 L 480.5 442.0 L 502.5 442.0 L 502.5 463.0 L 487.5 478.0 L 433.5 478.0 L 418.5 463.0 L 418.5 369.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 530.5 354.0 L 596.5 354.0 L 605.5 376.0 L 574.5 376.0 L 574.5 478.0 L 552.5 478.0 L 552.5 376.0 L 521.5 376.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 639.5 354.0 L 695.5 354.0 L 710.5 369.0 L 710.5 463.0 L 695.5 478.0 L 639.5 478.0 L 624.5 463.0 L 624.5 369.0 Z M 653.2 376.0 L 681.8 376.0 L 688.5 382.8 L 688.5 449.2 L 681.8 456.0 L 653.2 456.0 L 646.5 449.2 L 646.5 382.8 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 744.5 354.0 L 800.5 354.0 L 815.5 369.0 L 815.5 408.4 L 800.5 423.4 L 784.5 423.4 L 815.5 478.0 L 790.2 478.0 L 759.2 423.4 L 751.5 423.4 L 751.5 478.0 L 729.5 478.0 L 729.5 369.0 Z M 751.5 376.0 L 786.8 376.0 L 793.5 382.8 L 793.5 394.7 L 786.8 401.4 L 751.5 401.4 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 259.0 540.0 L 323.0 540.0 L 339.0 556.0 L 339.0 574.0 L 315.0 574.0 L 315.0 571.2 L 307.8 564.0 L 274.2 564.0 L 267.0 571.2 L 267.0 591.4 L 270.6 595.0 L 323.0 595.0 L 339.0 611.0 L 339.0 658.0 L 323.0 674.0 L 259.0 674.0 L 243.0 658.0 L 243.0 640.0 L 267.0 640.0 L 267.0 642.8 L 274.2 650.0 L 307.8 650.0 L 315.0 642.8 L 315.0 622.6 L 311.4 619.0 L 259.0 619.0 L 243.0 603.0 L 243.0 556.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 369.4 540.0 L 416.6 540.0 L 423.0 546.4 L 423.0 558.7 L 406.8 558.7 L 406.8 655.3 L 423.0 655.3 L 423.0 667.6 L 416.6 674.0 L 369.4 674.0 L 363.0 667.6 L 363.0 655.3 L 379.2 655.3 L 379.2 558.7 L 363.0 558.7 L 363.0 546.4 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 463.0 540.0 L 541.0 540.0 L 533.0 564.0 L 471.0 564.0 L 471.0 595.0 L 526.0 595.0 L 518.0 619.0 L 471.0 619.0 L 471.0 650.0 L 533.0 650.0 L 541.0 674.0 L 463.0 674.0 L 447.0 658.0 L 447.0 556.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 581.0 540.0 L 647.0 540.0 L 663.0 556.0 L 663.0 576.0 L 639.0 576.0 L 639.0 571.2 L 631.8 564.0 L 596.2 564.0 L 589.0 571.2 L 589.0 642.8 L 596.2 650.0 L 631.8 650.0 L 639.0 642.8 L 639.0 631.0 L 614.0 631.0 L 622.0 607.0 L 663.0 607.0 L 663.0 658.0 L 647.0 674.0 L 581.0 674.0 L 565.0 658.0 L 565.0 556.0 Z" fill="#050507" fill-rule="evenodd" />
+      <path d="M 703.0 540.0 L 781.0 540.0 L 773.0 564.0 L 711.0 564.0 L 711.0 595.0 L 766.0 595.0 L 758.0 619.0 L 711.0 619.0 L 711.0 650.0 L 773.0 650.0 L 781.0 674.0 L 703.0 674.0 L 687.0 658.0 L 687.0 556.0 Z" fill="#050507" fill-rule="evenodd" />
+  </g>
+  <g id="wordmark-gold">
+      <path d="M 208.5 354.0 L 233.5 354.0 L 252.5 448.3 L 271.5 354.0 L 296.5 354.0 L 265.1 478.0 L 239.8 478.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 330.5 354.0 L 399.5 354.0 L 392.0 376.0 L 337.5 376.0 L 337.5 405.0 L 386.1 405.0 L 378.6 427.0 L 337.5 427.0 L 337.5 456.0 L 392.0 456.0 L 399.5 478.0 L 330.5 478.0 L 315.5 463.0 L 315.5 369.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 433.5 354.0 L 487.5 354.0 L 502.5 369.0 L 502.5 390.0 L 480.5 390.0 L 480.5 382.8 L 473.8 376.0 L 447.2 376.0 L 440.5 382.8 L 440.5 449.2 L 447.2 456.0 L 473.8 456.0 L 480.5 449.2 L 480.5 442.0 L 502.5 442.0 L 502.5 463.0 L 487.5 478.0 L 433.5 478.0 L 418.5 463.0 L 418.5 369.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 530.5 354.0 L 596.5 354.0 L 605.5 376.0 L 574.5 376.0 L 574.5 478.0 L 552.5 478.0 L 552.5 376.0 L 521.5 376.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 639.5 354.0 L 695.5 354.0 L 710.5 369.0 L 710.5 463.0 L 695.5 478.0 L 639.5 478.0 L 624.5 463.0 L 624.5 369.0 Z M 653.2 376.0 L 681.8 376.0 L 688.5 382.8 L 688.5 449.2 L 681.8 456.0 L 653.2 456.0 L 646.5 449.2 L 646.5 382.8 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 744.5 354.0 L 800.5 354.0 L 815.5 369.0 L 815.5 408.4 L 800.5 423.4 L 784.5 423.4 L 815.5 478.0 L 790.2 478.0 L 759.2 423.4 L 751.5 423.4 L 751.5 478.0 L 729.5 478.0 L 729.5 369.0 Z M 751.5 376.0 L 786.8 376.0 L 793.5 382.8 L 793.5 394.7 L 786.8 401.4 L 751.5 401.4 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 259.0 540.0 L 323.0 540.0 L 339.0 556.0 L 339.0 574.0 L 315.0 574.0 L 315.0 571.2 L 307.8 564.0 L 274.2 564.0 L 267.0 571.2 L 267.0 591.4 L 270.6 595.0 L 323.0 595.0 L 339.0 611.0 L 339.0 658.0 L 323.0 674.0 L 259.0 674.0 L 243.0 658.0 L 243.0 640.0 L 267.0 640.0 L 267.0 642.8 L 274.2 650.0 L 307.8 650.0 L 315.0 642.8 L 315.0 622.6 L 311.4 619.0 L 259.0 619.0 L 243.0 603.0 L 243.0 556.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 369.4 540.0 L 416.6 540.0 L 423.0 546.4 L 423.0 558.7 L 406.8 558.7 L 406.8 655.3 L 423.0 655.3 L 423.0 667.6 L 416.6 674.0 L 369.4 674.0 L 363.0 667.6 L 363.0 655.3 L 379.2 655.3 L 379.2 558.7 L 363.0 558.7 L 363.0 546.4 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 463.0 540.0 L 541.0 540.0 L 533.0 564.0 L 471.0 564.0 L 471.0 595.0 L 526.0 595.0 L 518.0 619.0 L 471.0 619.0 L 471.0 650.0 L 533.0 650.0 L 541.0 674.0 L 463.0 674.0 L 447.0 658.0 L 447.0 556.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 581.0 540.0 L 647.0 540.0 L 663.0 556.0 L 663.0 576.0 L 639.0 576.0 L 639.0 571.2 L 631.8 564.0 L 596.2 564.0 L 589.0 571.2 L 589.0 642.8 L 596.2 650.0 L 631.8 650.0 L 639.0 642.8 L 639.0 631.0 L 614.0 631.0 L 622.0 607.0 L 663.0 607.0 L 663.0 658.0 L 647.0 674.0 L 581.0 674.0 L 565.0 658.0 L 565.0 556.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+      <path d="M 703.0 540.0 L 781.0 540.0 L 773.0 564.0 L 711.0 564.0 L 711.0 595.0 L 766.0 595.0 L 758.0 619.0 L 711.0 619.0 L 711.0 650.0 L 773.0 650.0 L 781.0 674.0 L 703.0 674.0 L 687.0 658.0 L 687.0 556.0 Z" fill="url(#goldGrad)" stroke="#FFF2BD" stroke-width="1.2" stroke-opacity="0.55" fill-rule="evenodd" />
+  </g>
+</svg>

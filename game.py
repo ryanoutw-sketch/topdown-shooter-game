@@ -8,8 +8,8 @@ import random
 
 from bots import BotMixin
 from economy import EconomyMixin
-from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, HALF_ROUNDS, BOT_NAMES, NADES, SLOTS,
-                    WEAPONS, R, TILE, STEP_DIST, FLASH_FUSE, HE_FUSE, COOK_NADES, NADE_DECEL, NADE_BOUNCE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME, PICKUP_R, PRIMARIES)
+from config import (DIFFS, COOP_BOT, BOT_SETTLE, ROUND_TIME, WIN_ROUNDS, HALF_ROUNDS, BOT_NAMES, COOP_BOT_UID_START, NADES, SLOTS,
+                    WEAPONS, R, TILE, STEP_DIST, STEP_HEAR, STEP_JITTER, FLASH_FUSE, HE_FUSE, COOK_NADES, NADE_DECEL, NADE_BOUNCE, FLASH_RAD, FLASH_MAX, REGEN_DELAY, REGEN_RATE, GAME_VERSION, FREEZE_TIME, SLOWMO_TIME, SLOWMO_SCALE, END_TIME, PICKUP_R, PRIMARIES)
 from grid import MapGrid, Smoke, Fire
 from map_data import MAPS
 from units import Unit, Nade, GroundGun
@@ -51,6 +51,7 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         self.next_id = 1
         self.ground = []
         self.reset_economy()
+        self.coop_bot_names = random.sample(BOT_NAMES, len(BOT_NAMES))
 
     def begin_match(self):
         self.reset_match()
@@ -151,10 +152,8 @@ class Game(EconomyMixin, BotMixin, MapGrid):
             n = min(len(BOT_NAMES), self.D["bots"] + 2 * (len(self.humans) - 1))
             spots = random.sample(self.free_tiles(self.mp["t_spawn"]), n)
             routes = random.sample(self.mp["routes"], len(self.mp["routes"]))
-            names = random.sample(BOT_NAMES, n)
-            pool = ["ak", "ak", "smg", "shotgun", "m4"] + (["awp"] if self.D["bots"] >= 5 else [])
             for i, t in enumerate(spots):
-                b = Unit(10 + i, *tile_center(t), "T", random.choice(pool), True, names[i])
+                b = self.spawn_coop_bot(COOP_BOT_UID_START + i, *tile_center(t), self.coop_bot_names[i])
                 b.route = [tile_center(w) for w in routes[i % 3 if i < 3 else i % len(routes)]]
                 b.nade_cd = random.uniform(5, 20)
                 self.units.append(b)
@@ -273,9 +272,10 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         u.recoil = min(0.18, u.recoil + w["recoil"])
         L = R + w["length"]
         self.ev("shot", round(u.x + math.cos(u.angle) * L), round(u.y + math.sin(u.angle) * L), w["snd"])
-        for b in self.units:  # 附近的敵方 NPC 聽到槍聲會過來
+        for b in self.units:  # 附近的敵方 NPC 聽到槍聲會過來（比腳步準，也蓋過較遠的腳步）
             if b.bot and b.alive and b.team != u.team and math.hypot(b.x - u.x, b.y - u.y) < 1100:
                 b.heard = (u.x, u.y)
+                b.heard_from = None
         if u.mag[u.slot] == 0:
             self.start_reload(u)
         return True
@@ -693,7 +693,8 @@ class Game(EconomyMixin, BotMixin, MapGrid):
         self.check_end()
 
     def footsteps(self):
-        """跑步每走 STEP_DIST 就踩一步（送 fs 事件給玩家端畫提示）；按住 Shift 靜步走不會。"""
+        """跑步每走 STEP_DIST 就踩一步。靜步（按住 Shift）與回合開始的傳送不算。
+        玩家端用 fs 畫提示；敵方 NPC 則把這一步記成大概位置，沒看到人時會過去查。"""
         for u in self.units:
             d = math.hypot(u.x - u.lx, u.y - u.ly)
             if u.alive and not u.walk and d < 60:  # d 太大是回合開始傳送，不算
@@ -701,7 +702,23 @@ class Game(EconomyMixin, BotMixin, MapGrid):
                 if u.step >= STEP_DIST:
                     u.step -= STEP_DIST
                     self.ev("fs", round(u.x), round(u.y), u.uid, u.team)
+                    self.hear_step(u)
             u.lx, u.ly = u.x, u.y
+
+    def hear_step(self, u):
+        """敵方 NPC 聽到這一步：穿牆也算，但位置有偏移，而且較遠的腳步不會蓋掉較近的。"""
+        j = STEP_JITTER
+        for b in self.units:
+            if not b.bot or not b.alive or b.team == u.team or b is u:
+                continue
+            dist = math.hypot(b.x - u.x, b.y - u.y)
+            if dist > STEP_HEAR:
+                continue
+            # 同一個人繼續跑：跟著更新。別人的腳步、或蓋過槍聲：只有更近才換目標。
+            if b.heard is not None and b.heard_from != u.uid and dist >= math.hypot(b.x - b.heard[0], b.y - b.heard[1]):
+                continue
+            b.heard = (u.x + random.uniform(-j, j), u.y + random.uniform(-j, j))
+            b.heard_from = u.uid
 
     def snapshot(self, connected):
         nxt = self.round if self.state in ("live", "end") else self.round + 1

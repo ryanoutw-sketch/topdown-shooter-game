@@ -20,6 +20,21 @@ def default_kit():
 
 
 class EconomyMixin:
+    def ensure_economy_account(self, uid):
+        """為合作模式的 NPC 建立帳戶，跨回合保留既有餘額。"""
+        if uid in self.money:
+            return
+        self.money[uid] = START_MONEY
+        self.loss[uid] = 0
+        self.kit[uid] = default_kit()
+        self.hist[uid] = []
+        self.earn[uid] = []
+
+    def economy_participants(self):
+        if self.mode == "coop":
+            return list(self.humans) + [u.uid for u in self.units if u.bot]
+        return self.participants()
+
     def reset_economy(self):
         uids = (0, 1, 2, 3)  # 最多 4 位玩家（2v2 的補位 NPC 也用這些編號，一樣有錢）
         self.money = {u: START_MONEY for u in uids}
@@ -93,6 +108,16 @@ class EconomyMixin:
         u.armor = float(kit["armor"])
         return u
 
+    def spawn_coop_bot(self, uid, x, y, name):
+        self.ensure_economy_account(uid)
+        self.bot_buy(uid)
+        kit = self.kit[uid]
+        u = Unit(uid, x, y, "T", kit["primary"], True, name)
+        u.set_pistol(kit["pistol"])
+        u.nades = dict(kit["nades"])
+        u.armor = float(kit["armor"])
+        return u
+
     def round_start_economy(self):
         self.hist = {u: [] for u in self.hist}
         self.earn = {u: [] for u in self.earn}
@@ -122,25 +147,31 @@ class EconomyMixin:
                 self.give(a.uid, -TEAMKILL_PENALTY, "Teamkill")
             return
         amt = KILL_REWARD.get(KEY_BY_NAME.get(wname, ""), 300)
-        if self.mode == "coop":
+        if self.mode == "coop" and not a.bot:
             amt *= COOP_KILL_SCALE
         self.give(a.uid, amt, f"Kill ({wname})")
         for uid, d in v.dmg_by.items():  # 助攻：同隊、打了夠多傷害但不是自己殺的
-            same = self.mode != "team" or self.team_of(uid) == self.team_of(a.uid)
+            if self.mode == "coop":
+                helper = next((u for u in self.units if u.uid == uid), None)
+                same = helper is not None and helper.team == a.team
+            else:
+                same = self.mode != "team" or self.team_of(uid) == self.team_of(a.uid)
             if uid != a.uid and uid in self.money and d >= ASSIST_DMG and same:
                 self.give(uid, ASSIST_REWARD, "Assist")
 
     # ---------------- 回合結束
     def round_end_rewards(self, rw):
-        for uid in self.participants() if self.mode != "coop" else self.humans:
+        coop_bots = {u.uid for u in self.units if u.bot} if self.mode == "coop" else set()
+        for uid in self.economy_participants():
             if self.mode == "coop":
-                win = bool(rw)
+                win = not bool(rw) if uid in coop_bots else bool(rw)
             elif self.mode == "team":
                 win = self.team_of(uid) == rw  # 2v2：同隊一起拿勝利獎金或連敗補償
             else:
                 win = rw == uid
             if win:
-                self.give(uid, COOP_WIN_REWARD if self.mode == "coop" else WIN_REWARD, "Round win")
+                reward = COOP_WIN_REWARD if self.mode == "coop" and uid not in coop_bots else WIN_REWARD
+                self.give(uid, reward, "Round win")
                 self.loss[uid] = max(0, self.loss[uid] - 1)
             else:
                 self.give(uid, LOSS_BONUS[min(self.loss[uid], len(LOSS_BONUS) - 1)], "Loss bonus")
@@ -148,7 +179,7 @@ class EconomyMixin:
 
     def carry_over(self):
         """回合結束 → 下一回合：活著的人保留身上的裝備，陣亡的只剩 USP-S；半場時全部重設。"""
-        for uid in (self.participants() if self.mode != "coop" else self.humans):
+        for uid in self.economy_participants():
             u = next((x for x in self.units if x.uid == uid), None)
             if u and u.alive:
                 self.kit[uid] = {"primary": u.guns.get("primary"), "pistol": u.guns["pistol"],
@@ -162,7 +193,7 @@ class EconomyMixin:
         self.hist = {u: [] for u in self.hist}
 
     def bot_buy(self, uid):
-        """2v2 補位 NPC 用自己的錢買：錢夠買步槍＋防彈衣，不夠買衝鋒槍，再不夠就只買防彈衣或存錢，剩下的買投擲物。"""
+        """NPC 使用自己的帳戶購買裝備。"""
         kit = self.kit[uid]
         m = lambda: self.money[uid]
         if not kit["primary"]:

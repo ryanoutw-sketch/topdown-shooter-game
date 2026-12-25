@@ -30,6 +30,7 @@ class Unit:
         self.path, self.goal_tile, self.repath = [], None, 0.0
         self.route, self.react, self.lost_t = [], None, 99.0
         self.last_known = self.heard = self.hunt = None
+        self.heard_from = None  # 目前在追的腳步是誰；None 表示槍聲或還沒聽到
         self.engage = 0.0  # NPC 盯著目標多久了（越久越準）
         self.hunt_t = self.strafe_t = self.pause = self.stuck_t = self.nade_cd = 0.0
         self.strafe_dir, self.burst, self.burst_len = 0, 0, 5

@@ -70,11 +70,11 @@ TEAMKILL_PENALTY = 300           # 合作：殺死隊友再扣
 ARMOR_ABSORB = 0.30              # 防彈衣：受到傷害 −30%
 ARMOR_WEAR = 0.5                 # 每受到 1 點傷害，防彈衣耐久 −0.5（滿是 100）
 
-# 腳步提示（畫面上的方向弧 + 小地圖聲納圈，不是聲音）
+# 腳步：玩家畫面上的方向弧／小地圖聲納圈，以及 NPC 用來找人的聽覺（穿牆也聽得到）
 FOOTSTEP_HINT = True
 STEP_DIST = 80        # 跑步每走幾 px 算踩一步（按住 Shift 靜步走不會產生腳步）
-STEP_HEAR = 700       # 多遠以內的敵人腳步會提示
-STEP_JITTER = 25      # 提示位置的隨機偏移（只告訴你大概方向，不是透視）
+STEP_HEAR = 700       # 多遠以內聽得到敵人腳步（玩家提示與 NPC 共用）
+STEP_JITTER = 25      # 聽到的位置有隨機偏移（大概方向，不是透視）
 STEP_HOLD = 0.8       # 最後一步之後，提示還保持全亮幾秒
 STEP_FADE = 1.5       # 之後花幾秒慢慢淡掉
 STEP_COLOR = (239, 159, 39)
@@ -118,6 +118,7 @@ DARK_ALPHA = 245
 TEAM_NAMES = {"CT": "Defenders", "T": "Attackers"}
 
 BOT_NAMES = ["Gus", "Kilo", "Raven", "Vex", "Bishop", "Nomad", "Sable"]
+COOP_BOT_UID_START = 10  # 與玩家及 2v2 補位編號分開
 MODE_NAMES = {"coop": "Co-op vs NPCs", "pvp": "Versus 1v1", "team": "2v2 Teams"}
 
 CT_COL = (80, 140, 235)
